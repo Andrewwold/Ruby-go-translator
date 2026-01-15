@@ -1,36 +1,149 @@
 <div class="translator-container" data-controller="translator">
   <header class="translator-header">
-    <h1>Ruby to Go Translator</h1>
-    <p class="subtitle">Convert Ruby code to Go language syntax</p>
+    <h1>Ruby Code Translator</h1>
+    <p class="subtitle">Convert Ruby code to Go, Python, Swift, or Crystal language syntax</p>
   </header>
 
-  <div class="translator-content">
-    <div class="code-panels">
-      <div class="code-panel ruby-panel">
-        <div class="panel-header">
-          <h2>Ruby Code</h2>
-          <button id="clear-ruby" class="btn-clear">Clear</button>
+  <div class="translator-tabs">
+    <button class="tab-btn active" data-target="go-tab" data-language="go">
+      <span>Ruby → Go</span>
+    </button>
+    <button class="tab-btn" data-target="python-tab" data-language="python">
+      <span>Ruby → Python</span>
+    </button>
+    <button class="tab-btn" data-target="swift-tab" data-language="swift">
+      <span>Ruby → Swift</span>
+    </button>
+    <button class="tab-btn" data-target="crystal-tab" data-language="crystal">
+      <span>Ruby → Crystal</span>
+    </button>
+  </div>
+
+  <!-- Go Translation Tab -->
+  <div class="translation-tab active" id="go-tab" data-language="go">
+    <div class="translator-content">
+      <div class="code-panels">
+        <div class="code-panel ruby-panel">
+          <div class="panel-header">
+            <h2>Ruby Code</h2>
+            <button class="btn-clear clear-ruby">Clear</button>
+          </div>
+          <textarea 
+            class="code-editor ruby-code" 
+            placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
+            rows="20"
+          ></textarea>
         </div>
-        <textarea 
-          id="ruby-code" 
-          class="code-editor" 
-          placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
-          rows="20"
-        ></textarea>
+
+        <div class="code-panel output-panel">
+          <div class="panel-header">
+            <h2>Go Code</h2>
+            <button class="btn-copy copy-output">Copy</button>
+          </div>
+          <pre class="code-output"><code>// Translated Go code will appear here...</code></pre>
+        </div>
       </div>
 
-      <div class="code-panel go-panel">
-        <div class="panel-header">
-          <h2>Go Code</h2>
-          <button id="copy-go" class="btn-copy">Copy</button>
-        </div>
-        <pre id="go-code" class="code-output"><code>// Translated Go code will appear here...</code></pre>
+      <div class="action-bar">
+        <button class="btn-translate translate-btn" data-language="go">Translate to Go</button>
+        <div class="status-message"></div>
       </div>
     </div>
+  </div>
 
-    <div class="action-bar">
-      <button id="translate-btn" class="btn-translate">Translate to Go</button>
-      <div id="status-message" class="status-message"></div>
+  <!-- Python Translation Tab -->
+  <div class="translation-tab" id="python-tab" data-language="python">
+    <div class="translator-content">
+      <div class="code-panels">
+        <div class="code-panel ruby-panel">
+          <div class="panel-header">
+            <h2>Ruby Code</h2>
+            <button class="btn-clear clear-ruby">Clear</button>
+          </div>
+          <textarea 
+            class="code-editor ruby-code" 
+            placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
+            rows="20"
+          ></textarea>
+        </div>
+
+        <div class="code-panel output-panel">
+          <div class="panel-header">
+            <h2>Python Code</h2>
+            <button class="btn-copy copy-output">Copy</button>
+          </div>
+          <pre class="code-output"><code># Translated Python code will appear here...</code></pre>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-translate translate-btn" data-language="python">Translate to Python</button>
+        <div class="status-message"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Swift Translation Tab -->
+  <div class="translation-tab" id="swift-tab" data-language="swift">
+    <div class="translator-content">
+      <div class="code-panels">
+        <div class="code-panel ruby-panel">
+          <div class="panel-header">
+            <h2>Ruby Code</h2>
+            <button class="btn-clear clear-ruby">Clear</button>
+          </div>
+          <textarea 
+            class="code-editor ruby-code" 
+            placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
+            rows="20"
+          ></textarea>
+        </div>
+
+        <div class="code-panel output-panel">
+          <div class="panel-header">
+            <h2>Swift Code</h2>
+            <button class="btn-copy copy-output">Copy</button>
+          </div>
+          <pre class="code-output"><code>// Translated Swift code will appear here...</code></pre>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-translate translate-btn" data-language="swift">Translate to Swift</button>
+        <div class="status-message"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crystal Translation Tab -->
+  <div class="translation-tab" id="crystal-tab" data-language="crystal">
+    <div class="translator-content">
+      <div class="code-panels">
+        <div class="code-panel ruby-panel">
+          <div class="panel-header">
+            <h2>Ruby Code</h2>
+            <button class="btn-clear clear-ruby">Clear</button>
+          </div>
+          <textarea 
+            class="code-editor ruby-code" 
+            placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
+            rows="20"
+          ></textarea>
+        </div>
+
+        <div class="code-panel output-panel">
+          <div class="panel-header">
+            <h2>Crystal Code</h2>
+            <button class="btn-copy copy-output">Copy</button>
+          </div>
+          <pre class="code-output"><code># Translated Crystal code will appear here...</code></pre>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn-translate translate-btn" data-language="crystal">Translate to Crystal</button>
+        <div class="status-message"></div>
+      </div>
     </div>
   </div>
 </div>
