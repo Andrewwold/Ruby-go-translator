@@ -13,46 +13,36 @@ class TranslationsController < ApplicationController
     end
 
     begin
-      case target_language.downcase
-      when 'python', 'py'
-        translated_code = TranslationService.ruby_to_python(ruby_code)
-        render json: { 
-          translated_code: translated_code,
-          target_language: 'python',
-          success: true
-        }
-      when 'go', 'golang'
-        translated_code = TranslationService.ruby_to_go(ruby_code)
-        render json: { 
-          translated_code: translated_code,
-          target_language: 'go',
-          success: true
-        }
-      when 'swift'
-        translated_code = TranslationService.ruby_to_swift(ruby_code)
-        render json: { 
-          translated_code: translated_code,
-          target_language: 'swift',
-          success: true
-        }
-      when 'crystal'
-        translated_code = TranslationService.ruby_to_crystal(ruby_code)
-        render json: { 
-          translated_code: translated_code,
-          target_language: 'crystal',
-          success: true
-        }
-      else
-        render json: { 
-          error: "Unsupported target language: #{target_language}",
-          success: false
-        }, status: :unprocessable_entity
-      end
+      normalized_language = normalize_language(target_language)
+      translated_code = TranslationService.new.translate(ruby_code, normalized_language)
+      
+      render json: { 
+        translated_code: translated_code,
+        target_language: normalized_language,
+        success: true
+      }
     rescue => e
       render json: { 
         error: "Translation error: #{e.message}",
         success: false
       }, status: :unprocessable_entity
+    end
+  end
+
+  private
+
+  def normalize_language(language)
+    case language.to_s.downcase
+    when 'python', 'py'
+      'python'
+    when 'go', 'golang'
+      'go'
+    when 'swift'
+      'swift'
+    when 'crystal'
+      'crystal'
+    else
+      raise ArgumentError, "Unsupported target language: #{language}"
     end
   end
 end

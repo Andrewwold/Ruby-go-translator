@@ -53,6 +53,11 @@ class BaseTranslator
     @code
   end
 
+  alias_method :go_code, :code_array
+  alias_method :python_code, :code_array
+  alias_method :swift_code, :code_array
+  alias_method :crystal_code, :code_array
+
   def add_code(line)
     indent = indent_string * @indent_level
     @code << "#{indent}#{line}" unless line.nil?
@@ -252,7 +257,21 @@ class BaseTranslator
   end
 
   def extract_arguments(args_node)
-    raise NotImplementedError, "Subclass must implement extract_arguments"
+    return "" if args_node.nil? || args_node.type != :args
+    
+    args = []
+    args_node.children.each do |arg|
+      if arg.type == :arg
+        arg_name = arg.children[0].to_s
+        args << format_argument(arg_name)
+      end
+    end
+    args.join(", ")
+  end
+
+  def format_argument(arg_name)
+    # Override in subclasses for language-specific argument formatting
+    convert_variable_name(arg_name)
   end
 
   def generate_final_code

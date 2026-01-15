@@ -1,83 +1,34 @@
 # Ruby to Go AST Translator
 # This class handles the actual translation of Ruby AST nodes to Go code
 
-require 'set'
+class RubyToGoTranslator < BaseTranslator
+  protected
 
-class RubyToGoTranslator
-  def initialize
-    @go_code = []
-    @indent_level = 0
-    @imports = Set.new(['fmt'])
-    @functions = []
-    @in_function = false
-    @current_function_body = []
+  def initialize_language_specific
+    # Go-specific initialization
   end
 
-  def translate(ast)
-    return "package main\n\nimport \"fmt\"\n\nfunc main() {\n}\n" if ast.nil?
+  def default_imports
+    ['fmt']
+  end
 
-    @go_code = []
-    @indent_level = 0
-    @imports = Set.new(['fmt'])
-    @functions = []
-    @in_function = false
+  def default_empty_code
+    "package main\n\nimport \"fmt\"\n\nfunc main() {\n}\n"
+  end
 
-    process_node(ast)
+  def unhandled_node_comment(node_type)
+    "// TODO: Unhandled node type: #{node_type}"
+  end
 
-    generate_final_code
+  def empty_block_comment
+    "/* empty block */"
+  end
+
+  def convert_variable_name(var_name)
+    snake_to_camel(var_name)
   end
 
   private
-
-  def process_node(node)
-    return if node.nil?
-
-    case node.type
-    when :begin
-      process_begin(node)
-    when :def
-      process_def(node)
-    when :send
-      process_send(node)
-    when :if
-      process_if(node)
-    when :while, :until
-      process_loop(node)
-    when :return
-      process_return(node)
-    when :lvar, :ivar, :cvar, :gvar
-      process_variable(node)
-    when :int, :float
-      process_number(node)
-    when :str, :dstr
-      process_string(node)
-    when :true, :false
-      process_boolean(node)
-    when :nil
-      process_nil(node)
-    when :block
-      process_block(node)
-    when :class
-      process_class(node)
-    when :module
-      process_module(node)
-    when :const
-      process_constant(node)
-    when :casgn, :lvasgn, :ivasgn
-      process_assignment(node)
-    when :array
-      process_array(node)
-    when :hash
-      process_hash(node)
-    else
-      # Fallback for unhandled node types
-      add_code("// TODO: Unhandled node type: #{node.type}")
-    end
-  end
-
-  def process_begin(node)
-    node.children.each { |child| process_node(child) }
-  end
 
   def process_def(node)
     method_name = node.children[0].to_s
@@ -92,9 +43,9 @@ class RubyToGoTranslator
 
     # Process function body first
     old_in_function = @in_function
-    old_go_code = @go_code.dup
+    old_code = @code.dup
     old_indent = @indent_level
-    @go_code = []
+    @code = []
     @in_function = true
     @indent_level = 1
 
@@ -102,7 +53,7 @@ class RubyToGoTranslator
       process_node(body)
     end
 
-    body_code = @go_code.join("\n")
+    body_code = @code.join("\n")
     
     func_code = []
     func_code << "func #{method_name}(#{arg_list}) #{return_type} {"
@@ -117,7 +68,7 @@ class RubyToGoTranslator
     }
 
     # Restore state
-    @go_code = old_go_code
+    @code = old_code
     @in_function = old_in_function
     @indent_level = old_indent
   end
@@ -371,16 +322,8 @@ class RubyToGoTranslator
     end
   end
 
-  def process_variable(node)
-    var_name = node.children[0].to_s
-    # Convert Ruby naming to Go naming (snake_case to camelCase)
-    go_name = snake_to_camel(var_name)
-    go_name
-  end
-
-  def process_number(node)
-    node.children[0].to_s
-  end
+  # process_variable, process_number, process_boolean, process_nil, process_constant
+  # are now inherited from BaseTranslator
 
   def process_string(node)
     if node.type == :dstr
@@ -477,13 +420,7 @@ class RubyToGoTranslator
        .gsub("\r", '\\r')
   end
 
-  def process_boolean(node)
-    node.type == :true ? "true" : "false"
-  end
-
-  def process_nil(node)
-    "nil"
-  end
+  # Inherited from BaseTranslator
 
   def process_block(node)
     # Ruby blocks - convert to Go anonymous functions or loops
@@ -550,9 +487,7 @@ class RubyToGoTranslator
     process_node(node.children[1]) if node.children[1]
   end
 
-  def process_constant(node)
-    node.children[0].to_s
-  end
+  # Inherited from BaseTranslator
 
   def process_assignment(node)
     var_name = node.children[0].to_s
@@ -587,18 +522,10 @@ class RubyToGoTranslator
 
   # Helper methods
 
-  def extract_arguments(args_node)
-    return "" if args_node.nil? || args_node.type != :args
-    
-    args = []
-    args_node.children.each do |arg|
-      if arg.type == :arg
-        arg_name = arg.children[0].to_s
-        go_name = snake_to_camel(arg_name)
-        args << "#{go_name} interface{}" # Simplified type inference
-      end
-    end
-    args.join(", ")
+  # extract_arguments is inherited from BaseTranslator
+  def format_argument(arg_name)
+    go_name = snake_to_camel(arg_name)
+    "#{go_name} interface{}"
   end
 
   def infer_return_type(body)
@@ -618,73 +545,13 @@ class RubyToGoTranslator
     end
   end
 
-  def process_node_to_string(node)
-    return "nil" if node.nil?
-    
-    case node.type
-    when :int, :float
-      node.children[0].to_s
-    when :str, :dstr
-      process_string(node)
-    when :true, :false
-      process_boolean(node)
-    when :nil
-      "nil"
-    when :lvar, :ivar, :cvar, :gvar
-      process_variable(node)
-    when :const
-      process_constant(node)
-    when :send
-      result = process_send(node)
-      result.is_a?(String) ? result : "/* send */"
-    when :return
-      value = node.children[0]
-      value ? "return #{process_node_to_string(value)}" : "return"
-    when :begin
-      # For begin nodes, process children and return last expression
-      if node.children.any?
-        process_node_to_string(node.children.last)
-      else
-        "/* empty block */"
-      end
-    else
-      # For complex nodes, try to process them
-      old_code = @go_code.dup
-      @go_code = []
-      process_node(node)
-      result = @go_code.join("; ")
-      @go_code = old_code
-      result.length > 0 ? result : "/* #{node.type} */"
-    end
+  # process_node_to_string is inherited from BaseTranslator, but we override nil_value
+  def nil_value
+    "nil"
   end
 
-  def add_code(line)
-    indent = "    " * @indent_level
-    @go_code << "#{indent}#{line}" unless line.nil?
-  end
-
-  def snake_to_camel(str)
-    parts = str.split('_')
-    parts[0] + parts[1..-1].map(&:capitalize).join
-  end
-
-  # API/HTTP call detection and translation
-  def is_api_call?(receiver, method_name)
-    return false if receiver.nil?
-    
-    # Check for common HTTP/REST client patterns
-    http_methods = [:get, :post, :put, :delete, :patch, :head, :options]
-    return true if http_methods.include?(method_name)
-    
-    # Check for RestClient, HTTParty, Net::HTTP patterns
-    if receiver.type == :const
-      const_name = receiver.children[0].to_s
-      http_clients = ['RestClient', 'HTTParty', 'Net', 'HTTP']
-      return true if http_clients.any? { |client| const_name.include?(client) }
-    end
-    
-    false
-  end
+  # add_code and snake_to_camel are inherited from BaseTranslator
+  # is_api_call? is inherited from ApiCallTranslation concern
 
   def process_api_call(node, receiver, method_name, args)
     @imports.add('net/http')
@@ -788,11 +655,11 @@ class RubyToGoTranslator
       add_code("for i, #{go_var} := range #{array} {")
       @indent_level += 1
       # Process body to get transformation
-      old_code = @go_code.dup
-      @go_code = []
+      old_code = @code.dup
+      @code = []
       process_node(body) if body
-      transform_expr = @go_code.last || go_var
-      @go_code = old_code
+      transform_expr = @code.last || go_var
+      @code = old_code
       add_code("result[i] = #{transform_expr}")
       @indent_level -= 1
       add_code("}")
@@ -802,11 +669,11 @@ class RubyToGoTranslator
       add_code("var result []interface{}")
       add_code("for _, #{go_var} := range #{array} {")
       @indent_level += 1
-      old_code = @go_code.dup
-      @go_code = []
+      old_code = @code.dup
+      @code = []
       process_node(body) if body
-      condition = @go_code.last || "true"
-      @go_code = old_code
+      condition = @code.last || "true"
+      @code = old_code
       add_code("if #{condition} {")
       @indent_level += 1
       add_code("result = append(result, #{go_var})")
@@ -820,11 +687,11 @@ class RubyToGoTranslator
       add_code("var result []interface{}")
       add_code("for _, #{go_var} := range #{array} {")
       @indent_level += 1
-      old_code = @go_code.dup
-      @go_code = []
+      old_code = @code.dup
+      @code = []
       process_node(body) if body
-      condition = @go_code.last || "false"
-      @go_code = old_code
+      condition = @code.last || "false"
+      @code = old_code
       add_code("if !(#{condition}) {")
       @indent_level += 1
       add_code("result = append(result, #{go_var})")
@@ -859,12 +726,12 @@ class RubyToGoTranslator
     end
 
     # Add main function if we have top-level code
-    if @go_code.any? && !@functions.any? { |f| f[:name] == "main" }
+    if @code.any? && !@functions.any? { |f| f[:name] == "main" }
       result << "func main() {"
-      result.concat(@go_code)
+      result.concat(@code)
       result << "}"
-    elsif @go_code.any?
-      result.concat(@go_code)
+    elsif @code.any?
+      result.concat(@code)
     end
 
     result.join("\n")
@@ -872,8 +739,8 @@ class RubyToGoTranslator
 
   def add_helper_functions(result)
     # Add helper functions for operations that don't have direct Go equivalents
-    needs_reverse = @go_code.join.include?("reverseString") || @go_code.join.include?("reverseArray")
-    needs_array_ops = @go_code.join.include?("mapArray") || @go_code.join.include?("filterArray") || @go_code.join.include?("rejectArray")
+    needs_reverse = @code.join.include?("reverseString") || @code.join.include?("reverseArray")
+    needs_array_ops = @code.join.include?("mapArray") || @code.join.include?("filterArray") || @code.join.include?("rejectArray")
     
     if needs_reverse
       result << "func reverseString(s string) string {"
