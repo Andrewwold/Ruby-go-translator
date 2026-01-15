@@ -107,6 +107,29 @@ class RubyToSwiftTranslator
 
     if body
       process_node(body)
+      
+      # If body is a single expression, convert it to a return statement
+      if body.type != :begin && @swift_code.empty?
+        # Single expression - convert to return statement
+        expr_str = process_node_to_string(body)
+        add_code("return #{expr_str}")
+      elsif body.type == :begin && @swift_code.empty? && body.children.any?
+        # Begin block with expressions but no statements - return the last expression
+        last_expr = body.children.last
+        if last_expr && last_expr.type != :return
+          expr_str = process_node_to_string(last_expr)
+          add_code("return #{expr_str}")
+        end
+      elsif @swift_code.any? && !@swift_code.last.include?("return")
+        # Check if the last line is an expression that should be returned
+        last_line = @swift_code.last
+        unless last_line.match?(/^(if|for|while|func|class|return|var|let|import)/)
+          # It's likely an expression - wrap it in return if function has return type
+          if return_type != "Void"
+            @swift_code[-1] = "    return #{last_line.strip}"
+          end
+        end
+      end
     end
 
     body_code = @swift_code.join("\n")
@@ -661,6 +684,17 @@ class RubyToSwiftTranslator
         arg_name = arg.children[0].to_s
         swift_name = snake_to_camel(arg_name)
         args << "#{swift_name}: Any"
+      elsif arg.type == :optarg
+        # Optional argument with default value
+        arg_name = arg.children[0].to_s
+        swift_name = snake_to_camel(arg_name)
+        default_value = arg.children[1]
+        default_str = default_value ? process_node_to_string(default_value) : nil
+        if default_str
+          args << "#{swift_name}: Any = #{default_str}"
+        else
+          args << "#{swift_name}: Any"
+        end
       end
     end
     args.join(", ")

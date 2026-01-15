@@ -103,6 +103,27 @@ class RubyToPythonTranslator
 
     if body
       process_node(body)
+      
+      # If body is a single expression, convert it to a return statement
+      if body.type != :begin && @python_code.empty?
+        # Single expression - convert to return statement
+        expr_str = process_node_to_string(body)
+        add_code("return #{expr_str}")
+      elsif body.type == :begin && @python_code.empty? && body.children.any?
+        # Begin block with expressions but no statements - return the last expression
+        last_expr = body.children.last
+        if last_expr && last_expr.type != :return
+          expr_str = process_node_to_string(last_expr)
+          add_code("return #{expr_str}")
+        end
+      elsif @python_code.any? && !@python_code.last.include?("return")
+        # Check if the last line is an expression that should be returned
+        last_line = @python_code.last
+        unless last_line.match?(/^(if|for|while|def|class|return|import|from)/)
+          # It's likely an expression - wrap it in return
+          @python_code[-1] = "    return #{last_line.strip}"
+        end
+      end
     end
 
     body_code = @python_code.join("\n")
@@ -669,6 +690,16 @@ class RubyToPythonTranslator
       if arg.type == :arg
         arg_name = arg.children[0].to_s
         args << arg_name
+      elsif arg.type == :optarg
+        # Optional argument with default value
+        arg_name = arg.children[0].to_s
+        default_value = arg.children[1]
+        default_str = default_value ? process_node_to_string(default_value) : nil
+        if default_str
+          args << "#{arg_name} = #{default_str}"
+        else
+          args << arg_name
+        end
       end
     end
     args.join(", ")

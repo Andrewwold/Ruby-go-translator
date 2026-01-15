@@ -51,6 +51,32 @@ class RubyToGoTranslator < BaseTranslator
 
     if body
       process_node(body)
+      
+      # If body is a single expression (not a begin block with multiple statements),
+      # and there's no explicit return, we need to add a return statement
+      if body.type != :begin && @code.empty?
+        # Single expression - convert to return statement
+        expr_str = process_node_to_string(body)
+        add_code("return #{expr_str}")
+      elsif body.type == :begin && @code.empty? && body.children.any?
+        # Begin block with expressions but no statements - return the last expression
+        last_expr = body.children.last
+        if last_expr && last_expr.type != :return
+          expr_str = process_node_to_string(last_expr)
+          add_code("return #{expr_str}")
+        end
+      elsif @code.any? && !@code.last.include?("return")
+        # Check if the last line is an expression that should be returned
+        # (This handles cases where expressions are processed but not returned)
+        last_line = @code.last
+        # If it's not a statement (no semicolon, not a control structure), it might need a return
+        unless last_line.match?(/^(if|for|while|switch|return|var|const|func|type|package|import)/)
+          # It's likely an expression - wrap it in return if function has return type
+          if return_type != "void" && return_type != "Void"
+            @code[-1] = "return #{last_line.strip}"
+          end
+        end
+      end
     end
 
     body_code = @code.join("\n")
@@ -673,6 +699,13 @@ class RubyToGoTranslator < BaseTranslator
 
   # extract_arguments is inherited from BaseTranslator
   def format_argument(arg_name)
+    go_name = snake_to_camel(arg_name)
+    "#{go_name} interface{}"
+  end
+
+  def format_optional_argument(arg_name, default_value)
+    # Go doesn't support default parameters directly, so we'll just format it as a regular argument
+    # The default value handling would need to be done in the function body
     go_name = snake_to_camel(arg_name)
     "#{go_name} interface{}"
   end

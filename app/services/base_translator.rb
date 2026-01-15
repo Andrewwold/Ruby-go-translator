@@ -319,9 +319,21 @@ class BaseTranslator
       if arg.type == :arg
         arg_name = arg.children[0].to_s
         args << format_argument(arg_name)
+      elsif arg.type == :optarg
+        # Optional argument with default value: [:optarg, :name, default_value_node]
+        arg_name = arg.children[0].to_s
+        default_value = arg.children[1]
+        default_str = default_value ? process_node_to_string(default_value) : nil
+        args << format_optional_argument(arg_name, default_str)
       end
     end
     args.join(", ")
+  end
+
+  def format_optional_argument(arg_name, default_value)
+    # Override in subclasses for language-specific optional argument formatting
+    base_arg = format_argument(arg_name)
+    default_value ? "#{base_arg} = #{default_value}" : base_arg
   end
 
   def format_argument(arg_name)
