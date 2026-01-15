@@ -582,8 +582,9 @@
   transform: translateY(-50%) scale(1.1);
 }
 
+/* Show floating button when sidebar is not visible */
 .examples-sidebar:not(.visible) ~ .examples-floating-toggle {
-  display: flex;
+  display: flex !important;
 }
 
 /* Adjust main content when sidebar is visible */

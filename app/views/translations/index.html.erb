@@ -1,4 +1,4 @@
-<div class="translator-container" data-controller="translator">
+<div class="translator-container" data-controller="translator examples">
   <header class="translator-header">
     <h1>Ruby Code Translator</h1>
     <p class="subtitle">Convert Ruby code to Go, Python, Swift, or Crystal language syntax</p>
@@ -26,7 +26,7 @@
   </div>
 
   <!-- Code Examples Sidebar -->
-  <div class="examples-sidebar visible" data-controller="examples">
+  <div class="examples-sidebar visible" data-examples-target="sidebar">
     <div class="examples-header">
       <h3>Code Examples</h3>
       <button class="examples-toggle" data-action="click->examples#toggle" data-examples-target="toggle">×</button>
@@ -54,7 +54,9 @@
   <button 
     class="examples-floating-toggle" 
     data-action="click->examples#toggle"
+    data-examples-target="floatingToggle"
     title="Show Code Examples"
+    style="display: none;"
   >
     📚
   </button>

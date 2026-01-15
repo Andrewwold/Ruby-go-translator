@@ -1,17 +1,42 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["sidebar", "toggle"]
+  static targets = ["sidebar", "toggle", "floatingToggle"]
 
   connect() {
+    // Get the sidebar element
+    const sidebar = this.sidebarTarget || document.querySelector('.examples-sidebar')
+    if (!sidebar) return
+
     // Check if sidebar should be visible (default: visible on larger screens)
     if (window.innerWidth > 1024) {
-      this.element.classList.add("visible")
+      sidebar.classList.add("visible")
     }
+    this.updateFloatingButtonVisibility()
   }
 
   toggle() {
-    this.element.classList.toggle("visible")
+    // Get the sidebar element
+    const sidebar = this.sidebarTarget || document.querySelector('.examples-sidebar')
+    if (!sidebar) return
+
+    sidebar.classList.toggle("visible")
+    this.updateFloatingButtonVisibility()
+  }
+
+  updateFloatingButtonVisibility() {
+    const sidebar = this.sidebarTarget || document.querySelector('.examples-sidebar')
+    if (!sidebar) return
+
+    // Find the floating toggle button
+    const floatingToggle = this.floatingToggleTarget || document.querySelector('.examples-floating-toggle')
+    if (floatingToggle) {
+      if (sidebar.classList.contains("visible")) {
+        floatingToggle.style.display = "none"
+      } else {
+        floatingToggle.style.display = "flex"
+      }
+    }
   }
 
   loadExample(event) {
