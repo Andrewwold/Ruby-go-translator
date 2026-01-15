@@ -1,0 +1,186 @@
+/*
+ * This is a manifest file that'll be compiled into application.css.
+ *
+ * With Propshaft, assets are served efficiently without preprocessing steps. You can still include
+ * application-wide styles in this file, but keep in mind that CSS precedence will follow the standard
+ * cascading order, meaning styles declared later in the document or manifest will override earlier ones,
+ * depending on specificity.
+ *
+ * Consider organizing styles into separate files for maintainability.
+ */
+
+/* Translator Styles */
+.translator-container {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 2rem;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+}
+
+.translator-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.translator-header h1 {
+  font-size: 2.5rem;
+  color: #333;
+  margin-bottom: 0.5rem;
+}
+
+.subtitle {
+  color: #666;
+  font-size: 1.1rem;
+}
+
+.translator-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.code-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.code-panel {
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: #f5f5f5;
+  border-bottom: 1px solid #e0e0e0;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #333;
+}
+
+.btn-clear,
+.btn-copy {
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background: white;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: all 0.2s;
+}
+
+.btn-clear:hover,
+.btn-copy:hover {
+  background: #f0f0f0;
+  border-color: #bbb;
+}
+
+.code-editor {
+  width: 100%;
+  padding: 1rem;
+  border: none;
+  resize: vertical;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  background: #fafafa;
+  color: #333;
+}
+
+.code-editor:focus {
+  outline: none;
+  background: white;
+}
+
+.code-output {
+  margin: 0;
+  padding: 1rem;
+  background: #fafafa;
+  color: #333;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-x: auto;
+  min-height: 300px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.code-output code {
+  display: block;
+  color: #333;
+}
+
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.btn-translate {
+  padding: 0.75rem 2rem;
+  font-size: 1rem;
+  background: #007bff;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+
+.btn-translate:hover {
+  background: #0056b3;
+}
+
+.btn-translate:active {
+  transform: scale(0.98);
+}
+
+.status-message {
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  min-height: 1.5rem;
+}
+
+.status-message.success {
+  color: #155724;
+  background: #d4edda;
+}
+
+.status-message.error {
+  color: #721c24;
+  background: #f8d7da;
+}
+
+.status-message.info {
+  color: #004085;
+  background: #cce5ff;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .code-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .translator-header h1 {
+    font-size: 2rem;
+  }
+
+  .translator-container {
+    padding: 1rem;
+  }
+}

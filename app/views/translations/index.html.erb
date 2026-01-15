@@ -1,0 +1,36 @@
+<div class="translator-container" data-controller="translator">
+  <header class="translator-header">
+    <h1>Ruby to Go Translator</h1>
+    <p class="subtitle">Convert Ruby code to Go language syntax</p>
+  </header>
+
+  <div class="translator-content">
+    <div class="code-panels">
+      <div class="code-panel ruby-panel">
+        <div class="panel-header">
+          <h2>Ruby Code</h2>
+          <button id="clear-ruby" class="btn-clear">Clear</button>
+        </div>
+        <textarea 
+          id="ruby-code" 
+          class="code-editor" 
+          placeholder="Enter your Ruby code here...&#10;&#10;Tip: Press Ctrl+Enter (or Cmd+Enter on Mac) to translate"
+          rows="20"
+        ></textarea>
+      </div>
+
+      <div class="code-panel go-panel">
+        <div class="panel-header">
+          <h2>Go Code</h2>
+          <button id="copy-go" class="btn-copy">Copy</button>
+        </div>
+        <pre id="go-code" class="code-output"><code>// Translated Go code will appear here...</code></pre>
+      </div>
+    </div>
+
+    <div class="action-bar">
+      <button id="translate-btn" class="btn-translate">Translate to Go</button>
+      <div id="status-message" class="status-message"></div>
+    </div>
+  </div>
+</div>
