@@ -299,6 +299,78 @@ class RubyToGoTranslator < BaseTranslator
     add_code("}")
   end
 
+  def process_case(node)
+    # Case node structure: [expression, when1, when2, ..., else_clause]
+    # Expression can be nil for case without expression
+    expression = node.children[0]
+    remaining = node.children[1..-1] || []
+    
+    # Separate when clauses from else clause
+    when_clauses = []
+    else_clause = nil
+    
+    remaining.each do |child|
+      if child && child.type == :when
+        when_clauses << child
+      elsif child
+        # This is likely the else clause
+        else_clause = child
+      end
+    end
+    
+    if expression
+      # Case with expression: switch expression { case value1: ... case value2: ... default: ... }
+      expr_str = process_node_to_string(expression)
+      add_code("switch #{expr_str} {")
+    else
+      # Case without expression: if-else chain
+      add_code("switch {")
+    end
+    
+    @indent_level += 1
+    
+    when_clauses.each do |when_node|
+      next unless when_node.type == :when
+      
+      conditions, body = when_node.children
+      
+      # Handle multiple conditions in when clause
+      if conditions && conditions.type == :array
+        conditions.children.each do |cond|
+          cond_str = process_node_to_string(cond)
+          if expression
+            add_code("case #{cond_str}:")
+          else
+            add_code("case #{cond_str}:")
+          end
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+        end
+      else
+        cond_str = process_node_to_string(conditions)
+        if expression
+          add_code("case #{cond_str}:")
+        else
+          add_code("case #{cond_str}:")
+        end
+        @indent_level += 1
+        process_node(body) if body
+        @indent_level -= 1
+      end
+    end
+    
+    if else_clause
+      add_code("default:")
+      @indent_level += 1
+      process_node(else_clause)
+      @indent_level -= 1
+    end
+    
+    @indent_level -= 1
+    add_code("}")
+  end
+
   def process_loop(node)
     condition, body = node.children
     loop_type = node.type == :while ? "for" : "for !"
@@ -440,9 +512,40 @@ class RubyToGoTranslator < BaseTranslator
         return
       when :each
         # array.each { |x| } -> for _, x := range array { }
-        array = process_node_to_string(send_node.children[0])
-        var_name = args.children[0].to_s if args&.children&.[](0)
-        var_name ||= "item"
+        receiver = send_node.children[0]
+        
+        # Handle range.each specially - must check BEFORE converting to string
+        # Check if receiver is a range, or if it's wrapped in a begin node (parentheses)
+        range_node = receiver
+        if receiver && receiver.type == :begin && receiver.children.any?
+          range_node = receiver.children[0]
+        end
+        
+        if range_node && (range_node.type == :irange || range_node.type == :erange)
+          start_val, end_val = range_node.children
+          start_str = process_node_to_string(start_val)
+          end_str = process_node_to_string(end_val)
+          var_name = if args&.children&.[](0)&.children
+                      args.children[0].children[0].to_s
+                    else
+                      "i"
+                    end
+          go_var = snake_to_camel(var_name)
+          add_code("for #{go_var} := #{start_str}; #{go_var} <= #{end_str}; #{go_var}++ {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        end
+        
+        # Regular array.each
+        array = process_node_to_string(receiver)
+        var_name = if args&.children&.[](0)&.children
+                    args.children[0].children[0].to_s
+                  else
+                    "item"
+                  end
         go_var = snake_to_camel(var_name)
         add_code("for _, #{go_var} := range #{array} {")
         @indent_level += 1
@@ -507,6 +610,52 @@ class RubyToGoTranslator < BaseTranslator
   def process_array(node)
     elements = node.children.map { |child| process_node_to_string(child) }
     "[]interface{}{#{elements.join(", ")}}"
+  end
+
+  def process_range(node)
+    # Ruby range (1..5) -> Go representation
+    # This is mainly used in process_node_to_string, actual loops handle it in process_block
+    start_val, end_val = node.children
+    start_str = process_node_to_string(start_val)
+    end_str = process_node_to_string(end_val)
+    
+    # Return a representation that can be used in expressions
+    # For actual loops, this is handled in process_block when .each is called
+    "range(#{start_str}, #{end_str})"
+  end
+
+  def process_op_asgn(node)
+    # Ruby i += 1 -> Go i = i + 1
+    # op_asgn structure: [:lvasgn, :i], :+, [int, 1]
+    var_node, op, value_node = node.children
+    
+    # Extract variable name from lvasgn or ivasgn node
+    var_name = if var_node && (var_node.type == :lvasgn || var_node.type == :ivasgn)
+                 var_node.children[0].to_s
+               elsif var_node && (var_node.type == :lvar || var_node.type == :ivar)
+                 var_node.children[0].to_s
+               else
+                 nil
+               end
+    
+    return unless var_name
+    
+    op_symbol = op.to_s
+    
+    # Map Ruby operators to Go operators
+    go_op = case op_symbol
+            when "+=", "+" then "+"
+            when "-=", "-" then "-"
+            when "*=", "*" then "*"
+            when "/=", "/" then "/"
+            when "%=", "%" then "%"
+            else op_symbol
+            end
+    
+    value_str = process_node_to_string(value_node)
+    go_var = snake_to_camel(var_name)
+    
+    add_code("#{go_var} = #{go_var} #{go_op} #{value_str}")
   end
 
   def process_hash(node)

@@ -69,6 +69,12 @@ class RubyToSwiftTranslator
       process_array(node)
     when :hash
       process_hash(node)
+    when :irange, :erange
+      process_range(node)
+    when :op_asgn
+      process_op_asgn(node)
+    when :case
+      process_case(node)
     else
       # Fallback for unhandled node types
       add_code("// TODO: Unhandled node type: #{node.type}")
@@ -327,6 +333,67 @@ class RubyToSwiftTranslator
     add_code("}")
   end
 
+  def process_case(node)
+    # Case node structure: [expression, when1, when2, ..., else_clause]
+    expression = node.children[0]
+    remaining = node.children[1..-1] || []
+    
+    # Separate when clauses from else clause
+    when_clauses = []
+    else_clause = nil
+    
+    remaining.each do |child|
+      if child && child.type == :when
+        when_clauses << child
+      elsif child
+        # This is likely the else clause
+        else_clause = child
+      end
+    end
+    
+    if expression
+      expr_str = process_node_to_string(expression)
+      add_code("switch #{expr_str} {")
+    else
+      add_code("switch {")
+    end
+    
+    @indent_level += 1
+    
+    when_clauses.each do |when_node|
+      next unless when_node.type == :when
+      
+      conditions, body = when_node.children
+      
+      # Handle multiple conditions in when clause
+      if conditions && conditions.type == :array
+        conditions.children.each do |cond|
+          cond_str = process_node_to_string(cond)
+          add_code("case #{cond_str}:")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+        end
+      else
+        cond_str = process_node_to_string(conditions)
+        add_code("case #{cond_str}:")
+        @indent_level += 1
+        process_node(body) if body
+        @indent_level -= 1
+      end
+    end
+    
+    if else_clause
+      add_code("default:")
+      @indent_level += 1
+      process_node(else_clause)
+      @indent_level -= 1
+    end
+    
+    @indent_level -= 1
+    add_code("}")
+  end
+
   def process_loop(node)
     condition, body = node.children
     loop_type = node.type == :while ? "while" : "while !"
@@ -420,12 +487,38 @@ class RubyToSwiftTranslator
         return
       when :each
         # array.each { |x| } -> for x in array { }
-        array = process_node_to_string(send_node.children[0])
+        receiver = send_node.children[0]
+        
+        # Handle range.each specially - check for begin wrapper (parentheses)
+        range_node = receiver
+        if receiver && receiver.type == :begin && receiver.children.any?
+          range_node = receiver.children[0]
+        end
+        
+        if range_node && (range_node.type == :irange || range_node.type == :erange)
+          start_val, end_val = range_node.children
+          start_str = process_node_to_string(start_val)
+          end_str = process_node_to_string(end_val)
+          var_name = if args && args.children && args.children[0] && args.children[0].children
+                      args.children[0].children[0].to_s
+                    else
+                      "i"
+                    end
+          swift_var = snake_to_camel(var_name)
+          add_code("for #{swift_var} in #{start_str}...#{end_str} {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        end
+        
+        array = process_node_to_string(receiver)
         var_name = if args && args.children && args.children[0] && args.children[0].children
-                     args.children[0].children[0].to_s
-                   else
-                     "item"
-                   end
+                    args.children[0].children[0].to_s
+                  else
+                    "item"
+                  end
         swift_var = snake_to_camel(var_name)
         add_code("for #{swift_var} in #{array} {")
         @indent_level += 1
@@ -482,7 +575,13 @@ class RubyToSwiftTranslator
     value = node.children[1]
     
     swift_var = snake_to_camel(var_name)
-    value_str = process_node_to_string(value)
+    
+    # Handle array literals specially
+    if value && value.type == :array
+      value_str = process_array(value)
+    else
+      value_str = process_node_to_string(value)
+    end
     
     # Determine if it's a declaration or assignment
     if node.type == :lvasgn && !@in_function
@@ -495,6 +594,49 @@ class RubyToSwiftTranslator
   def process_array(node)
     elements = node.children.map { |child| process_node_to_string(child) }
     "[#{elements.join(", ")}]"
+  end
+
+  def process_range(node)
+    # Ruby range (1..5) -> Swift 1...5 (closed range)
+    start_val, end_val = node.children
+    start_str = process_node_to_string(start_val)
+    end_str = process_node_to_string(end_val)
+    "#{start_str}...#{end_str}"
+  end
+
+  def process_op_asgn(node)
+    # Ruby i += 1 -> Swift i += 1 (same syntax!)
+    # op_asgn structure: [:lvasgn, :i], :+, [int, 1]
+    var_node, op, value_node = node.children
+    
+    # Extract variable name from lvasgn or ivasgn node
+    var_name = if var_node && (var_node.type == :lvasgn || var_node.type == :ivasgn)
+                 var_node.children[0].to_s
+               elsif var_node && (var_node.type == :lvar || var_node.type == :ivar)
+                 var_node.children[0].to_s
+               else
+                 nil
+               end
+    
+    unless var_name
+      add_code(unhandled_node_comment(:op_asgn))
+      return
+    end
+    
+    # Map operator symbol to string
+    op_symbol = case op
+                when :+ then "+="
+                when :- then "-="
+                when :* then "*="
+                when :/ then "/="
+                when :% then "%="
+                else op.to_s
+                end
+    
+    value_str = process_node_to_string(value_node)
+    swift_var = snake_to_camel(var_name)
+    
+    add_code("#{swift_var} #{op_symbol} #{value_str}")
   end
 
   def process_hash(node)

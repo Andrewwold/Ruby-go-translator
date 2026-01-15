@@ -91,6 +91,8 @@ class BaseTranslator
       process_send(node)
     when :if
       process_if(node)
+    when :case
+      process_case(node)
     when :while, :until
       process_loop(node)
     when :return
@@ -119,6 +121,10 @@ class BaseTranslator
       process_array(node)
     when :hash
       process_hash(node)
+    when :irange, :erange
+      process_range(node)
+    when :op_asgn
+      process_op_asgn(node)
     else
       add_code(unhandled_node_comment(node.type))
     end
@@ -177,6 +183,15 @@ class BaseTranslator
       else
         empty_block_comment
       end
+    when :array
+      process_array(node)
+    when :irange, :erange
+      process_range(node)
+    when :op_asgn
+      # For op_asgn, we need to handle it as a statement, not an expression
+      # This should be processed by process_node, not process_node_to_string
+      # But if it's called here, we'll return a string representation
+      process_op_asgn_to_string(node)
     else
       # Try to process complex nodes
       old_code = @code.dup
@@ -226,6 +241,10 @@ class BaseTranslator
     raise NotImplementedError, "Subclass must implement process_if"
   end
 
+  def process_case(node)
+    raise NotImplementedError, "Subclass must implement process_case"
+  end
+
   def process_loop(node)
     raise NotImplementedError, "Subclass must implement process_loop"
   end
@@ -260,6 +279,36 @@ class BaseTranslator
 
   def process_hash(node)
     raise NotImplementedError, "Subclass must implement process_hash"
+  end
+
+  def process_range(node)
+    raise NotImplementedError, "Subclass must implement process_range"
+  end
+
+  def process_op_asgn(node)
+    raise NotImplementedError, "Subclass must implement process_op_asgn"
+  end
+
+  def process_op_asgn_to_string(node)
+    # Helper method for converting op_asgn to string in expressions
+    # Default implementation - subclasses can override
+    var_node, op, value_node = node.children
+    
+    var_name = if var_node && (var_node.type == :lvasgn || var_node.type == :ivasgn)
+                 var_node.children[0].to_s
+               elsif var_node && (var_node.type == :lvar || var_node.type == :ivar)
+                 var_node.children[0].to_s
+               else
+                 process_variable(var_node) if var_node
+               end
+    
+    return unhandled_node_comment(:op_asgn) unless var_name
+    
+    op_symbol = op.to_s
+    value_str = process_node_to_string(value_node)
+    converted_var = convert_variable_name(var_name)
+    
+    "#{converted_var} #{op_symbol} #{value_str}"
   end
 
   def extract_arguments(args_node)

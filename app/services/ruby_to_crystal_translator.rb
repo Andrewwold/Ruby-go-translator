@@ -70,6 +70,12 @@ class RubyToCrystalTranslator
       process_array(node)
     when :hash
       process_hash(node)
+    when :irange, :erange
+      process_range(node)
+    when :op_asgn
+      process_op_asgn(node)
+    when :case
+      process_case(node)
     else
       # Fallback for unhandled node types
       add_code("# TODO: Unhandled node type: #{node.type}")
@@ -327,6 +333,67 @@ class RubyToCrystalTranslator
     add_code("end")
   end
 
+  def process_case(node)
+    # Case node structure: [expression, when1, when2, ..., else_clause]
+    expression = node.children[0]
+    remaining = node.children[1..-1] || []
+    
+    # Separate when clauses from else clause
+    when_clauses = []
+    else_clause = nil
+    
+    remaining.each do |child|
+      if child && child.type == :when
+        when_clauses << child
+      elsif child
+        # This is likely the else clause
+        else_clause = child
+      end
+    end
+    
+    if expression
+      expr_str = process_node_to_string(expression)
+      add_code("case #{expr_str}")
+    else
+      add_code("case")
+    end
+    
+    @indent_level += 1
+    
+    when_clauses.each do |when_node|
+      next unless when_node.type == :when
+      
+      conditions, body = when_node.children
+      
+      # Handle multiple conditions in when clause
+      if conditions && conditions.type == :array
+        conditions.children.each do |cond|
+          cond_str = process_node_to_string(cond)
+          add_code("when #{cond_str}")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+        end
+      else
+        cond_str = process_node_to_string(conditions)
+        add_code("when #{cond_str}")
+        @indent_level += 1
+        process_node(body) if body
+        @indent_level -= 1
+      end
+    end
+    
+    if else_clause
+      add_code("else")
+      @indent_level += 1
+      process_node(else_clause)
+      @indent_level -= 1
+    end
+    
+    @indent_level -= 1
+    add_code("end")
+  end
+
   def process_loop(node)
     condition, body = node.children
     loop_type = node.type == :while ? "while" : "until"
@@ -418,12 +485,37 @@ class RubyToCrystalTranslator
         return
       when :each
         # array.each { |x| } -> array.each { |x| } (same syntax!)
-        array = process_node_to_string(send_node.children[0])
+        receiver = send_node.children[0]
+        
+        # Handle range.each specially - check for begin wrapper (parentheses)
+        range_node = receiver
+        if receiver && receiver.type == :begin && receiver.children.any?
+          range_node = receiver.children[0]
+        end
+        
+        if range_node && (range_node.type == :irange || range_node.type == :erange)
+          start_val, end_val = range_node.children
+          start_str = process_node_to_string(start_val)
+          end_str = process_node_to_string(end_val)
+          var_name = if args && args.children && args.children[0] && args.children[0].children
+                      args.children[0].children[0].to_s
+                    else
+                      "i"
+                    end
+          add_code("(#{start_str}..#{end_str}).each do |#{var_name}|")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("end")
+          return
+        end
+        
+        array = process_node_to_string(receiver)
         var_name = if args && args.children && args.children[0] && args.children[0].children
-                     args.children[0].children[0].to_s
-                   else
-                     "item"
-                   end
+                    args.children[0].children[0].to_s
+                  else
+                    "item"
+                  end
         add_code("#{array}.each do |#{var_name}|")
         @indent_level += 1
         process_node(body) if body
@@ -481,7 +573,12 @@ class RubyToCrystalTranslator
     var_name = node.children[0].to_s
     value = node.children[1]
     
-    value_str = process_node_to_string(value)
+    # Handle array literals specially
+    if value && value.type == :array
+      value_str = process_array(value)
+    else
+      value_str = process_node_to_string(value)
+    end
     
     # Crystal uses same assignment syntax as Ruby
     add_code("#{var_name} = #{value_str}")
@@ -490,6 +587,48 @@ class RubyToCrystalTranslator
   def process_array(node)
     elements = node.children.map { |child| process_node_to_string(child) }
     "[#{elements.join(", ")}]"
+  end
+
+  def process_range(node)
+    # Ruby range (1..5) -> Crystal (1..5) (same syntax!)
+    start_val, end_val = node.children
+    start_str = process_node_to_string(start_val)
+    end_str = process_node_to_string(end_val)
+    "(#{start_str}..#{end_str})"
+  end
+
+  def process_op_asgn(node)
+    # Ruby i += 1 -> Crystal i += 1 (same syntax!)
+    # op_asgn structure: [:lvasgn, :i], :+, [int, 1]
+    var_node, op, value_node = node.children
+    
+    # Extract variable name from lvasgn or ivasgn node
+    var_name = if var_node && (var_node.type == :lvasgn || var_node.type == :ivasgn)
+                 var_node.children[0].to_s
+               elsif var_node && (var_node.type == :lvar || var_node.type == :ivar)
+                 var_node.children[0].to_s
+               else
+                 nil
+               end
+    
+    unless var_name
+      add_code(unhandled_node_comment(:op_asgn))
+      return
+    end
+    
+    # Map operator symbol to string
+    op_symbol = case op
+                when :+ then "+="
+                when :- then "-="
+                when :* then "*="
+                when :/ then "/="
+                when :% then "%="
+                else op.to_s
+                end
+    
+    value_str = process_node_to_string(value_node)
+    
+    add_code("#{var_name} #{op_symbol} #{value_str}")
   end
 
   def process_hash(node)
