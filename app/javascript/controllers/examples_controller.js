@@ -13,6 +13,20 @@ export default class extends Controller {
       sidebar.classList.add("visible")
     }
     this.updateFloatingButtonVisibility()
+    this.updateContainerMargin()
+    
+    // Handle window resize
+    this.handleResize = () => {
+      this.updateContainerMargin()
+      this.updateFloatingButtonVisibility()
+    }
+    window.addEventListener('resize', this.handleResize)
+  }
+
+  disconnect() {
+    if (this.handleResize) {
+      window.removeEventListener('resize', this.handleResize)
+    }
   }
 
   toggle() {
@@ -22,6 +36,21 @@ export default class extends Controller {
 
     sidebar.classList.toggle("visible")
     this.updateFloatingButtonVisibility()
+    this.updateContainerMargin()
+  }
+
+  updateContainerMargin() {
+    const sidebar = this.sidebarTarget || document.querySelector('.examples-sidebar')
+    const container = document.querySelector('.translator-container')
+    
+    if (!sidebar || !container) return
+
+    // Add/remove class to container based on sidebar visibility
+    if (sidebar.classList.contains("visible") && window.innerWidth >= 1024) {
+      container.classList.add("sidebar-open")
+    } else {
+      container.classList.remove("sidebar-open")
+    }
   }
 
   updateFloatingButtonVisibility() {
