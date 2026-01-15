@@ -132,32 +132,133 @@
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
   font-size: 14px;
   line-height: 1.5;
-  background: #fafafa;
-  color: #333;
+  background: #2d2d2d;
+  color: #ccc;
+  tab-size: 2;
 }
 
 .code-editor:focus {
   outline: none;
-  background: white;
+  background: #1e1e1e;
+}
+
+.code-editor::placeholder {
+  color: #666;
+  font-style: italic;
 }
 
 .code-output {
   margin: 0;
   padding: 1rem;
-  background: #fafafa;
-  color: #333;
+  background: #2d2d2d;
+  color: #ccc;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
   font-size: 14px;
   line-height: 1.5;
   overflow-x: auto;
   min-height: 300px;
-  white-space: pre-wrap;
-  word-wrap: break-word;
+  border-radius: 0 0 8px 8px;
 }
 
 .code-output code {
   display: block;
-  color: #333;
+  color: #ccc;
+  background: transparent;
+  padding: 0;
+}
+
+/* Prism.js overrides for better integration */
+.code-output pre[class*="language-"] {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.code-output code[class*="language-"] {
+  background: transparent;
+}
+
+/* Line numbers styling */
+.code-output.line-numbers {
+  padding-left: 3.8em;
+  position: relative;
+}
+
+.code-output.line-numbers .line-numbers-rows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3em;
+  background: #1e1e1e;
+  border-right: 1px solid #444;
+  padding: 1rem 0.5rem;
+  pointer-events: none;
+}
+
+.code-output.line-numbers .line-numbers-rows > span:before {
+  color: #666;
+  display: block;
+  padding-right: 0.8em;
+  text-align: right;
+}
+
+/* Prism.js code block styling */
+.code-output code[class*="language-"] {
+  display: block;
+  overflow-x: auto;
+  padding: 0;
+  background: transparent;
+}
+
+/* Ensure code is visible */
+.code-output code {
+  color: #ccc;
+}
+
+/* Prism theme adjustments */
+.code-output .token.comment,
+.code-output .token.prolog,
+.code-output .token.doctype,
+.code-output .token.cdata {
+  color: #6a9955;
+}
+
+.code-output .token.punctuation {
+  color: #ccc;
+}
+
+.code-output .token.property,
+.code-output .token.tag,
+.code-output .token.boolean,
+.code-output .token.number,
+.code-output .token.constant,
+.code-output .token.symbol {
+  color: #f8c555;
+}
+
+.code-output .token.selector,
+.code-output .token.attr-name,
+.code-output .token.string,
+.code-output .token.char,
+.code-output .token.builtin {
+  color: #ce9178;
+}
+
+.code-output .token.operator,
+.code-output .token.entity,
+.code-output .token.url,
+.code-output .language-css .token.string,
+.code-output .style .token.string {
+  color: #d4d4d4;
+}
+
+.code-output .token.keyword {
+  color: #569cd6;
+}
+
+.code-output .token.function {
+  color: #dcdcaa;
 }
 
 .action-bar {

@@ -92,18 +92,27 @@ export default class extends Controller {
     .then(response => response.json())
     .then(data => {
       if (data.success) {
+        // Set the code content
         outputCode.textContent = data.translated_code
+        // Update language class for syntax highlighting
+        outputCode.className = `language-${language}`
+        // Highlight the code
+        this.highlightCode(outputCode)
         this.showStatus(statusMessage, 'Translation successful!', 'success')
       } else {
         this.showStatus(statusMessage, data.error || 'Translation failed', 'error')
         const errorPrefix = (language === 'python' || language === 'crystal') ? '# Error: ' : '// Error: '
         outputCode.textContent = errorPrefix + (data.error || 'Translation failed')
+        outputCode.className = `language-${language}`
+        this.highlightCode(outputCode)
       }
     })
     .catch(error => {
       this.showStatus(statusMessage, 'Network error: ' + error.message, 'error')
       const errorPrefix = (language === 'python' || language === 'crystal') ? '# Error: ' : '// Error: '
       outputCode.textContent = errorPrefix + error.message
+      outputCode.className = `language-${language}`
+      this.highlightCode(outputCode)
     })
     .finally(() => {
       translateBtn.disabled = false
@@ -130,7 +139,8 @@ export default class extends Controller {
     const statusMessage = activeTab.querySelector('.status-message')
     const language = activeTab.dataset.language
     
-    const text = outputCode.textContent
+    // Get plain text content (textContent gets text without HTML tags)
+    const text = outputCode.textContent || outputCode.innerText
     const emptyMessages = {
       'go': '// Translated Go code will appear here...',
       'python': '# Translated Python code will appear here...',
@@ -155,6 +165,39 @@ export default class extends Controller {
     }).catch(err => {
       this.showStatus(statusMessage, 'Failed to copy: ' + err.message, 'error')
     })
+  }
+
+  highlightCode(codeElement) {
+    // Use Prism.js to highlight the code
+    if (typeof Prism !== 'undefined' && codeElement) {
+      const preElement = codeElement.closest('pre')
+      if (preElement) {
+        // Remove old highlighting classes but keep language class
+        const languageMatch = codeElement.className.match(/language-(\w+)/)
+        const language = languageMatch ? languageMatch[1] : 'text'
+        codeElement.className = `language-${language}`
+        
+        // Highlight the code
+        try {
+          Prism.highlightElement(codeElement)
+          
+          // Re-apply line numbers if needed
+          if (preElement.classList.contains('line-numbers')) {
+            // Remove old line numbers
+            const oldLineNumbers = preElement.querySelector('.line-numbers-rows')
+            if (oldLineNumbers) {
+              oldLineNumbers.remove()
+            }
+            // Add line numbers
+            if (Prism.plugins && Prism.plugins.lineNumbers) {
+              Prism.plugins.lineNumbers.resize(preElement)
+            }
+          }
+        } catch (e) {
+          console.warn('Prism highlighting error:', e)
+        }
+      }
+    }
   }
 
   showStatus(statusElement, message, type = 'info') {
