@@ -1,6 +1,5 @@
 class TranslationService
   # Main service class for translating Ruby code to Go, Python, Swift, or Crystal
-  include AstParser
   
   TRANSLATOR_MAP = {
     'go' => RubyToGoTranslator,
@@ -44,5 +43,15 @@ class TranslationService
     raise "Ruby syntax error: #{e.message}"
   rescue => e
     raise "Translation error: #{e.message}"
+  end
+
+  private
+
+  def parse_ruby_ast(ruby_code)
+    require 'parser/current'
+    buffer = Parser::Source::Buffer.new('(string)')
+    buffer.source = ruby_code
+    parser = Parser::CurrentRuby.new
+    parser.parse(buffer)
   end
 end

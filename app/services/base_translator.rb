@@ -3,6 +3,12 @@
 
 require 'set'
 
+# Explicitly require concerns since Rails may not auto-load from app/services/concerns/
+require_relative 'concerns/ast_parser'
+require_relative 'concerns/api_call_translation'
+require_relative 'concerns/string_interpolation'
+require_relative 'concerns/block_transformation'
+
 class BaseTranslator
   include AstParser
   include ApiCallTranslation
