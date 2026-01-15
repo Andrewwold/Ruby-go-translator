@@ -191,7 +191,30 @@ func main() {
 
 ## Complex Examples
 
-### Multiple Functions
+### String Interpolation
+**Ruby:**
+```ruby
+name = "Alice"
+age = 30
+message = "Hello, #{name}! You are #{age} years old."
+puts message
+```
+
+**Go Output:**
+```go
+package main
+
+import "fmt"
+
+func main() {
+    name := "Alice"
+    age := 30
+    message := fmt.Sprintf("Hello, %v! You are %d years old.", name, age)
+    fmt.Println(message)
+}
+```
+
+### Multiple Functions with Interpolation
 **Ruby:**
 ```ruby
 def greet(name)
@@ -215,6 +238,29 @@ func greet(name interface{}) string {
 
 func main() {
     fmt.Println(greet("World"))
+}
+```
+
+### Complex String Interpolation
+**Ruby:**
+```ruby
+x = 10
+y = 20
+result = "Sum of #{x} and #{y} is #{x + y}"
+puts result
+```
+
+**Go Output:**
+```go
+package main
+
+import "fmt"
+
+func main() {
+    x := 10
+    y := 20
+    result := fmt.Sprintf("Sum of %d and %d is %v", x, y, x + y)
+    fmt.Println(result)
 }
 ```
 

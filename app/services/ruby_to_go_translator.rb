@@ -386,18 +386,95 @@ class RubyToGoTranslator
     if node.type == :dstr
       # Interpolated string - convert to fmt.Sprintf
       @imports.add('fmt')
-      parts = node.children.map do |child|
-        if child.type == :str
-          child.children[0]
-        else
-          "%v"
-        end
-      end
-      # Simplified - would need more work for proper interpolation
-      "\"#{node.children[0]&.children&.[](0) || ''}\""
+      return process_interpolated_string(node)
     else
-      "\"#{node.children[0]}\""
+      # Regular string literal
+      escaped = escape_string(node.children[0])
+      "\"#{escaped}\""
     end
+  end
+
+  def process_interpolated_string(node)
+    # A :dstr node has children that alternate between:
+    # - :str nodes (literal string parts)
+    # - Other nodes (interpolated expressions)
+    
+    format_parts = []
+    format_args = []
+    
+    node.children.each do |child|
+      if child.type == :str
+        # Literal string part - escape for Go string literal
+        escaped = escape_string_for_go_string(child.children[0])
+        format_parts << escaped
+      else
+        # Interpolated expression - determine format verb and add argument
+        format_verb = infer_format_verb(child)
+        format_parts << format_verb
+        format_args << process_node_to_string(child)
+      end
+    end
+    
+    # Build the format string (this will be inside a Go string literal)
+    format_string = format_parts.join('')
+    
+    if format_args.empty?
+      # No interpolation, just return the string
+      "\"#{format_string}\""
+    else
+      # Build fmt.Sprintf call - escape the format string for Go string literal
+      escaped_format = escape_string_for_go_string(format_string)
+      args_str = format_args.join(", ")
+      "fmt.Sprintf(\"#{escaped_format}\", #{args_str})"
+    end
+  end
+
+  def infer_format_verb(node)
+    # Infer the appropriate format verb based on the node type
+    case node.type
+    when :int
+      "%d"
+    when :float
+      "%f"
+    when :str, :dstr
+      "%s"
+    when :true, :false
+      "%t"
+    when :lvar, :ivar, :cvar, :gvar
+      # Variable - use %v (generic) since we don't know the type
+      "%v"
+    when :send
+      # Method call - check if it returns a specific type
+      method_name = node.children[1]
+      case method_name
+      when :to_i, :to_int
+        "%d"
+      when :to_f, :to_float
+        "%f"
+      when :to_s, :to_str
+        "%s"
+      else
+        "%v"
+      end
+    else
+      # Default to %v for unknown types
+      "%v"
+    end
+  end
+
+  def escape_string(str)
+    # Escape special characters for Go string literals
+    escape_string_for_go_string(str)
+  end
+
+  def escape_string_for_go_string(str)
+    # Escape special characters for Go string literals
+    # This handles strings that will be inside Go string literals
+    str.to_s.gsub('\\', '\\\\')
+       .gsub('"', '\\"')
+       .gsub("\n", '\\n')
+       .gsub("\t", '\\t')
+       .gsub("\r", '\\r')
   end
 
   def process_boolean(node)
@@ -547,9 +624,7 @@ class RubyToGoTranslator
     case node.type
     when :int, :float
       node.children[0].to_s
-    when :str
-      "\"#{node.children[0]}\""
-    when :dstr
+    when :str, :dstr
       process_string(node)
     when :true, :false
       process_boolean(node)
