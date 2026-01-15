@@ -125,6 +125,11 @@ class RubyToGoTranslator
   def process_send(node)
     receiver, method_name, *args = node.children
 
+    # Check for API/HTTP calls first
+    if is_api_call?(receiver, method_name)
+      return process_api_call(node, receiver, method_name, args)
+    end
+
     case method_name
     when :puts, :print
       @imports.add('fmt')
@@ -146,6 +151,175 @@ class RubyToGoTranslator
     when :length, :size
       receiver_str = process_node_to_string(receiver)
       return "len(#{receiver_str})"
+    # Random number generation
+    when :rand
+      @imports.add('math/rand')
+      @imports.add('time')
+      if receiver.nil?
+        # rand -> rand.Int()
+        return "rand.Int()"
+      elsif args.empty?
+        # n.rand -> rand.Intn(n)
+        n = process_node_to_string(receiver)
+        return "rand.Intn(#{n})"
+      else
+        # rand(max) -> rand.Intn(max)
+        max = process_node_to_string(args[0])
+        return "rand.Intn(#{max})"
+      end
+    # Array/String methods
+    when :reverse
+      receiver_str = process_node_to_string(receiver)
+      # Check if it's a string literal or variable that might be a string
+      if receiver_str.start_with?('"') || receiver_str.match?(/^"[^"]*"$/)
+        return "reverseString(#{receiver_str})"
+      else
+        # Assume array - use helper function
+        return "reverseArray(#{receiver_str})"
+      end
+    when :map, :collect
+      # If called with a block, it will be handled in process_block
+      # Otherwise, this is a placeholder
+      receiver_str = process_node_to_string(receiver)
+      return "mapArray(#{receiver_str})"
+    when :select, :find_all
+      receiver_str = process_node_to_string(receiver)
+      return "filterArray(#{receiver_str})"
+    when :reject
+      receiver_str = process_node_to_string(receiver)
+      return "rejectArray(#{receiver_str})"
+    when :first
+      receiver_str = process_node_to_string(receiver)
+      if args.empty?
+        return "#{receiver_str}[0]"
+      else
+        n = process_node_to_string(args[0])
+        return "#{receiver_str}[:#{n}]"
+      end
+    when :last
+      receiver_str = process_node_to_string(receiver)
+      if args.empty?
+        return "#{receiver_str}[len(#{receiver_str})-1]"
+      else
+        n = process_node_to_string(args[0])
+        return "#{receiver_str}[len(#{receiver_str})-#{n}:]"
+      end
+    when :join
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strings')
+      if args.empty?
+        return "strings.Join(#{receiver_str}, \"\")"
+      else
+        separator = process_node_to_string(args[0])
+        return "strings.Join(#{receiver_str}, #{separator})"
+      end
+    when :include?
+      receiver_str = process_node_to_string(receiver)
+      value = process_node_to_string(args[0])
+      @imports.add('strings')
+      # Check if it's a string or array
+      return "strings.Contains(#{receiver_str}, #{value})"
+    when :empty?
+      receiver_str = process_node_to_string(receiver)
+      return "len(#{receiver_str}) == 0"
+    # String methods
+    when :upcase, :downcase, :capitalize
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strings')
+      case method_name
+      when :upcase
+        return "strings.ToUpper(#{receiver_str})"
+      when :downcase
+        return "strings.ToLower(#{receiver_str})"
+      when :capitalize
+        return "strings.Title(strings.ToLower(#{receiver_str}))"
+      end
+    when :split
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strings')
+      if args.empty?
+        return "strings.Fields(#{receiver_str})"
+      else
+        separator = process_node_to_string(args[0])
+        return "strings.Split(#{receiver_str}, #{separator})"
+      end
+    when :strip, :lstrip, :rstrip
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strings')
+      case method_name
+      when :strip
+        return "strings.TrimSpace(#{receiver_str})"
+      when :lstrip
+        return "strings.TrimLeft(#{receiver_str}, \" \")"
+      when :rstrip
+        return "strings.TrimRight(#{receiver_str}, \" \")"
+      end
+    when :gsub, :sub
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strings')
+      @imports.add('regexp')
+      pattern = process_node_to_string(args[0])
+      replacement = process_node_to_string(args[1])
+      if method_name == :gsub
+        return "regexp.MustCompile(#{pattern}).ReplaceAllString(#{receiver_str}, #{replacement})"
+      else
+        return "regexp.MustCompile(#{pattern}).ReplaceAllString(#{receiver_str}, #{replacement})"
+      end
+    # Type conversions
+    when :to_i, :to_int
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strconv')
+      return "strconv.Atoi(#{receiver_str})"
+    when :to_s, :to_str
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('fmt')
+      return "fmt.Sprintf(\"%v\", #{receiver_str})"
+    when :to_f, :to_float
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('strconv')
+      return "strconv.ParseFloat(#{receiver_str}, 64)"
+    # Array operations
+    when :push, :<<
+      receiver_str = process_node_to_string(receiver)
+      value = process_node_to_string(args[0])
+      return "#{receiver_str} = append(#{receiver_str}, #{value})"
+    when :pop
+      receiver_str = process_node_to_string(receiver)
+      return "#{receiver_str}[len(#{receiver_str})-1]"
+    when :shift
+      receiver_str = process_node_to_string(receiver)
+      return "#{receiver_str}[0]"
+    when :unshift
+      receiver_str = process_node_to_string(receiver)
+      value = process_node_to_string(args[0])
+      return "#{receiver_str} = append([]interface{}{#{value}}, #{receiver_str}...)"
+    when :sort
+      receiver_str = process_node_to_string(receiver)
+      @imports.add('sort')
+      return "sort.Slice(#{receiver_str}, func(i, j int) bool { return #{receiver_str}[i] < #{receiver_str}[j] })"
+    when :uniq, :uniq!
+      receiver_str = process_node_to_string(receiver)
+      # Go doesn't have built-in uniq, would need custom function
+      return "unique(#{receiver_str})"
+    when :compact
+      receiver_str = process_node_to_string(receiver)
+      # Remove nils from array
+      return "compact(#{receiver_str})"
+    # Hash/Map methods
+    when :keys
+      receiver_str = process_node_to_string(receiver)
+      return "getKeys(#{receiver_str})"
+    when :values
+      receiver_str = process_node_to_string(receiver)
+      return "getValues(#{receiver_str})"
+    when :has_key?, :key?
+      receiver_str = process_node_to_string(receiver)
+      key = process_node_to_string(args[0])
+      return "_, ok := #{receiver_str}[#{key}]; ok"
+    when :merge, :merge!
+      receiver_str = process_node_to_string(receiver)
+      other = process_node_to_string(args[0])
+      return "mergeMaps(#{receiver_str}, #{other})"
     else
       # Generic method call
       receiver_str = receiver ? "#{process_node_to_string(receiver)}." : ""
@@ -253,7 +427,7 @@ class RubyToGoTranslator
       when :each
         # array.each { |x| } -> for _, x := range array { }
         array = process_node_to_string(send_node.children[0])
-        var_name = args.children[0].to_s if args
+        var_name = args.children[0].to_s if args&.children&.[](0)
         var_name ||= "item"
         go_var = snake_to_camel(var_name)
         add_code("for _, #{go_var} := range #{array} {")
@@ -262,6 +436,12 @@ class RubyToGoTranslator
         @indent_level -= 1
         add_code("}")
         return
+      when :map, :collect
+        return process_block_transform(node, send_node, args, body, "map")
+      when :select, :find_all
+        return process_block_transform(node, send_node, args, body, "filter")
+      when :reject
+        return process_block_transform(node, send_node, args, body, "reject")
       end
     end
     
@@ -413,6 +593,174 @@ class RubyToGoTranslator
     parts[0] + parts[1..-1].map(&:capitalize).join
   end
 
+  # API/HTTP call detection and translation
+  def is_api_call?(receiver, method_name)
+    return false if receiver.nil?
+    
+    # Check for common HTTP/REST client patterns
+    http_methods = [:get, :post, :put, :delete, :patch, :head, :options]
+    return true if http_methods.include?(method_name)
+    
+    # Check for RestClient, HTTParty, Net::HTTP patterns
+    if receiver.type == :const
+      const_name = receiver.children[0].to_s
+      http_clients = ['RestClient', 'HTTParty', 'Net', 'HTTP']
+      return true if http_clients.any? { |client| const_name.include?(client) }
+    end
+    
+    false
+  end
+
+  def process_api_call(node, receiver, method_name, args)
+    @imports.add('net/http')
+    @imports.add('io')
+    @imports.add('bytes')
+    @imports.add('encoding/json')
+    
+    http_method = method_name.to_s.upcase
+    
+    # Extract URL and options
+    url = args[0] ? process_node_to_string(args[0]) : "\"\""
+    options = args[1] if args.length > 1
+    
+    # Generate Go HTTP request code
+    result = []
+    result << "func make#{http_method.capitalize}Request(url string, body []byte, headers map[string]string) (*http.Response, error) {"
+    result << "    req, err := http.NewRequest(\"#{http_method}\", url, bytes.NewBuffer(body))"
+    result << "    if err != nil {"
+    result << "        return nil, err"
+    result << "    }"
+    result << "    "
+    result << "    for key, value := range headers {"
+    result << "        req.Header.Set(key, value)"
+    result << "    }"
+    result << "    "
+    result << "    client := &http.Client{}"
+    result << "    return client.Do(req)"
+    result << "}"
+    
+    # Add helper function to functions list
+    @functions << {
+      name: "make#{http_method.capitalize}Request",
+      args: "url string, body []byte, headers map[string]string",
+      return_type: "(*http.Response, error)",
+      code: result.join("\n")
+    }
+    
+    # Generate the actual call
+    headers_code = "map[string]string{}"
+    body_code = "nil"
+    
+    if options && options.type == :hash
+      # Extract headers and body from options hash
+      headers_pairs = []
+      body_value = nil
+      
+      options.children.each_slice(2) do |key_node, value_node|
+        key = process_node_to_string(key_node)
+        if key.include?("header") || key.include?("Header")
+          headers_pairs << "#{key}: #{process_node_to_string(value_node)}"
+        elsif key.include?("body") || key.include?("Body")
+          body_value = process_node_to_string(value_node)
+        end
+      end
+      
+      headers_code = "map[string]string{#{headers_pairs.join(", ")}}" if headers_pairs.any?
+      body_code = body_value if body_value
+    end
+    
+    call_code = "resp, err := make#{http_method.capitalize}Request(#{url}, #{body_code}, #{headers_code})"
+    add_code(call_code)
+    add_code("if err != nil {")
+    @indent_level += 1
+    add_code("return nil, err")
+    @indent_level -= 1
+    add_code("}")
+    add_code("defer resp.Body.Close()")
+    add_code("")
+    add_code("body, err := io.ReadAll(resp.Body)")
+    add_code("if err != nil {")
+    @indent_level += 1
+    add_code("return nil, err")
+    @indent_level -= 1
+    add_code("}")
+    add_code("")
+    add_code("return body, nil")
+    
+    return "/* HTTP #{http_method} request */"
+  end
+
+  def process_array_transform(node, receiver, args, transform_type)
+    # This method is no longer used - blocks are handled in process_block_transform
+    # Keeping for backwards compatibility
+    receiver_str = process_node_to_string(receiver)
+    "#{transform_type}(#{receiver_str})"
+  end
+
+  def process_block_transform(node, send_node, args, body, transform_type)
+    array = process_node_to_string(send_node.children[0])
+    var_name = if args && args.children && args.children[0] && args.children[0].children
+                 args.children[0].children[0].to_s
+               else
+                 "item"
+               end
+    go_var = snake_to_camel(var_name)
+    
+    case transform_type
+    when "map"
+      # array.map { |x| ... } -> map over array
+      add_code("result := make([]interface{}, len(#{array}))")
+      add_code("for i, #{go_var} := range #{array} {")
+      @indent_level += 1
+      # Process body to get transformation
+      old_code = @go_code.dup
+      @go_code = []
+      process_node(body) if body
+      transform_expr = @go_code.last || go_var
+      @go_code = old_code
+      add_code("result[i] = #{transform_expr}")
+      @indent_level -= 1
+      add_code("}")
+      return "result"
+    when "filter"
+      # array.select { |x| ... } -> filter array
+      add_code("var result []interface{}")
+      add_code("for _, #{go_var} := range #{array} {")
+      @indent_level += 1
+      old_code = @go_code.dup
+      @go_code = []
+      process_node(body) if body
+      condition = @go_code.last || "true"
+      @go_code = old_code
+      add_code("if #{condition} {")
+      @indent_level += 1
+      add_code("result = append(result, #{go_var})")
+      @indent_level -= 1
+      add_code("}")
+      @indent_level -= 1
+      add_code("}")
+      return "result"
+    when "reject"
+      # array.reject { |x| ... } -> filter with negation
+      add_code("var result []interface{}")
+      add_code("for _, #{go_var} := range #{array} {")
+      @indent_level += 1
+      old_code = @go_code.dup
+      @go_code = []
+      process_node(body) if body
+      condition = @go_code.last || "false"
+      @go_code = old_code
+      add_code("if !(#{condition}) {")
+      @indent_level += 1
+      add_code("result = append(result, #{go_var})")
+      @indent_level -= 1
+      add_code("}")
+      @indent_level -= 1
+      add_code("}")
+      return "result"
+    end
+  end
+
   def generate_final_code
     result = []
     result << "package main"
@@ -425,6 +773,9 @@ class RubyToGoTranslator
       result << ")"
       result << ""
     end
+
+    # Add helper functions for complex operations
+    add_helper_functions(result)
 
     # Add functions
     @functions.each do |func|
@@ -442,5 +793,36 @@ class RubyToGoTranslator
     end
 
     result.join("\n")
+  end
+
+  def add_helper_functions(result)
+    # Add helper functions for operations that don't have direct Go equivalents
+    needs_reverse = @go_code.join.include?("reverseString") || @go_code.join.include?("reverseArray")
+    needs_array_ops = @go_code.join.include?("mapArray") || @go_code.join.include?("filterArray") || @go_code.join.include?("rejectArray")
+    
+    if needs_reverse
+      result << "func reverseString(s string) string {"
+      result << "    runes := []rune(s)"
+      result << "    for i, j := 0, len(runes)-1; i < j; i, j = i+1, j-1 {"
+      result << "        runes[i], runes[j] = runes[j], runes[i]"
+      result << "    }"
+      result << "    return string(runes)"
+      result << "}"
+      result << ""
+      result << "func reverseArray(arr []interface{}) []interface{} {"
+      result << "    result := make([]interface{}, len(arr))"
+      result << "    for i, j := 0, len(arr)-1; i < len(arr); i, j = i+1, j-1 {"
+      result << "        result[i] = arr[j]"
+      result << "    }"
+      result << "    return result"
+      result << "}"
+      result << ""
+    end
+    
+    if needs_array_ops
+      result << "// Note: mapArray, filterArray, and rejectArray require function arguments"
+      result << "// These are placeholders - implement with actual function parameters"
+      result << ""
+    end
   end
 end
