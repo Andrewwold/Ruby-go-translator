@@ -25,6 +25,40 @@
     </button>
   </div>
 
+  <!-- Code Examples Sidebar -->
+  <div class="examples-sidebar visible" data-controller="examples">
+    <div class="examples-header">
+      <h3>Code Examples</h3>
+      <button class="examples-toggle" data-action="click->examples#toggle" data-examples-target="toggle">×</button>
+    </div>
+    <div class="examples-content">
+      <% @examples.each do |example| %>
+        <div class="example-item" data-example-id="<%= example[:id] %>">
+          <div class="example-header">
+            <h4><%= example[:name] %></h4>
+            <p class="example-description"><%= example[:description] %></p>
+          </div>
+          <button 
+            class="btn-example" 
+            data-example-code="<%= j(example[:code]) %>"
+            data-action="click->examples#loadExample"
+          >
+            Try this example
+          </button>
+        </div>
+      <% end %>
+    </div>
+  </div>
+  
+  <!-- Floating toggle button (shown when sidebar is hidden) -->
+  <button 
+    class="examples-floating-toggle" 
+    data-action="click->examples#toggle"
+    title="Show Code Examples"
+  >
+    📚
+  </button>
+
   <!-- Go Translation Tab -->
   <div class="translation-tab active" id="go-tab" data-language="go">
     <div class="translator-content">

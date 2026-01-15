@@ -1,6 +1,7 @@
 class TranslationsController < ApplicationController
   def index
     # Main interface page
+    @examples = CodeExamples.list_for_display
   end
 
   def translate
