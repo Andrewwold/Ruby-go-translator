@@ -1,0 +1,16 @@
+<div class="instructions-container">
+  <header class="instructions-header">
+    <h1><%= @language %> Language Instructions</h1>
+    <nav class="instruction-nav">
+      <a href="/instructions/go">Go</a> |
+      <a href="/instructions/python">Python</a> |
+      <a href="/instructions/swift">Swift</a> |
+      <a href="/instructions/crystal">Crystal</a> |
+      <a href="/">← Back to Translator</a>
+    </nav>
+  </header>
+
+  <div class="markdown-content">
+    <%= render_markdown(@content) %>
+  </div>
+</div>

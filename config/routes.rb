@@ -16,4 +16,10 @@ Rails.application.routes.draw do
       post :translate
     end
   end
+
+  # Instruction pages
+  get "instructions/go", to: "instructions#go"
+  get "instructions/python", to: "instructions#python"
+  get "instructions/swift", to: "instructions#swift"
+  get "instructions/crystal", to: "instructions#crystal"
 end
