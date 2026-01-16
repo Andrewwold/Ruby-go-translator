@@ -77,6 +77,12 @@ class RubyToSwiftTranslator
       process_case(node)
     when :sym
       process_symbol(node)
+    when :kwbegin
+      process_kwbegin(node)
+    when :rescue
+      process_rescue(node)
+    when :ensure
+      process_ensure(node)
     else
       # Fallback for unhandled node types
       add_code("// TODO: Unhandled node type: #{node.type}")
@@ -711,6 +717,83 @@ class RubyToSwiftTranslator
     # Ruby symbol :name -> Swift string "name"
     symbol_name = node.children[0].to_s
     "\"#{symbol_name}\""
+  end
+
+  def process_kwbegin(node)
+    # Ruby begin...rescue...ensure...end
+    # kwbegin structure: [:kwbegin, [:rescue, body, resbody1, resbody2, ...], [:ensure, body]]
+    rescue_node = node.children.find { |c| c && c.type == :rescue }
+    ensure_node = node.children.find { |c| c && c.type == :ensure }
+    
+    if rescue_node
+      # Pass ensure_node to process_rescue if it's a sibling
+      process_rescue(rescue_node, ensure_node)
+    elsif ensure_node
+      # Just ensure without rescue
+      process_node(ensure_node.children[0]) if ensure_node.children[0]
+    else
+      # Just a begin block without rescue or ensure
+      node.children.each { |child| process_node(child) }
+    end
+  end
+
+  def process_rescue(node, ensure_node = nil)
+    # Ruby rescue structure: [:rescue, body, resbody1, resbody2, ..., ensure]
+    # Swift: do...catch...defer
+    body = node.children[0]
+    resbodies = node.children[1..-1].select { |c| c && c.type == :resbody }
+    ensure_clause = node.children.find { |c| c && c.type == :ensure } || ensure_node
+    
+    add_code("do {")
+    @indent_level += 1
+    
+    # Handle ensure (defer in Swift)
+    if ensure_clause && ensure_clause.children[0]
+      add_code("defer {")
+      @indent_level += 1
+      process_node(ensure_clause.children[0])
+      @indent_level -= 1
+      add_code("}")
+    end
+    
+    # Process the main body
+    process_node(body) if body
+    
+    @indent_level -= 1
+    
+    # Handle rescue clauses (catch in Swift)
+    if resbodies.any?
+      resbodies.each do |resbody|
+        # resbody structure: [exception_classes, exception_var, rescue_body]
+        exception_classes = resbody.children[0]
+        exception_var = resbody.children[1]
+        rescue_body = resbody.children[2]
+        
+        add_code("} catch {")
+        @indent_level += 1
+        
+        if exception_var && exception_var.type == :lvasgn
+          var_name = exception_var.children[0].to_s
+          swift_var = snake_to_camel(var_name)
+          add_code("let #{swift_var} = error")
+        end
+        
+        process_node(rescue_body) if rescue_body
+        @indent_level -= 1
+      end
+    else
+      add_code("} catch {")
+      @indent_level += 1
+      add_code("print(error)")
+      @indent_level -= 1
+    end
+    
+    add_code("}")
+  end
+
+  def process_ensure(node)
+    # Ensure is handled within process_rescue as defer
+    process_node(node.children[0]) if node.children[0]
   end
 
   # Helper methods

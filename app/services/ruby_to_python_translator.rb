@@ -77,6 +77,12 @@ class RubyToPythonTranslator
       process_case(node)
     when :sym
       process_symbol(node)
+    when :kwbegin
+      process_kwbegin(node)
+    when :rescue
+      process_rescue(node)
+    when :ensure
+      process_ensure(node)
     else
       # Fallback for unhandled node types
       add_code("# TODO: Unhandled node type: #{node.type}")
@@ -716,6 +722,93 @@ class RubyToPythonTranslator
     # Ruby symbol :name -> Python string "name"
     symbol_name = node.children[0].to_s
     "\"#{symbol_name}\""
+  end
+
+  def process_kwbegin(node)
+    # Ruby begin...rescue...ensure...end
+    # kwbegin structure: [:kwbegin, [:rescue, body, resbody1, resbody2, ..., ensure]]
+    rescue_node = node.children.find { |c| c && c.type == :rescue }
+    if rescue_node
+      process_rescue(rescue_node)
+    else
+      # Just a begin block without rescue
+      node.children.each { |child| process_node(child) }
+    end
+  end
+
+  def process_rescue(node, ensure_node = nil)
+    # Ruby rescue structure: [:rescue, body, resbody1, resbody2, ..., ensure]
+    # Python: try...except...finally
+    body = node.children[0]
+    resbodies = node.children[1..-1].select { |c| c && c.type == :resbody }
+    ensure_clause = node.children.find { |c| c && c.type == :ensure } || ensure_node
+    
+    add_code("try:")
+    @indent_level += 1
+    process_node(body) if body
+    @indent_level -= 1
+    
+    # Handle rescue clauses (except in Python)
+    resbodies.each do |resbody|
+      # resbody structure: [exception_classes, exception_var, rescue_body]
+      exception_classes = resbody.children[0]
+      exception_var = resbody.children[1]
+      rescue_body = resbody.children[2]
+      
+      exception_name = nil
+      if exception_classes
+        # exception_classes can be an array of constants or a single constant
+        if exception_classes.type == :array && exception_classes.children.any?
+          first_exception = exception_classes.children[0]
+          if first_exception && first_exception.type == :const
+            # const structure: [:const, namespace, :Name] or [:const, nil, :Name]
+            exception_name = first_exception.children[1] ? first_exception.children[1].to_s : first_exception.children[0].to_s
+          end
+        elsif exception_classes.type == :const
+          # const structure: [:const, namespace, :Name] or [:const, nil, :Name]
+          exception_name = exception_classes.children[1] ? exception_classes.children[1].to_s : exception_classes.children[0].to_s
+        end
+      end
+      
+      # Map Ruby exceptions to Python exceptions
+      python_exception = case exception_name
+                        when "ZeroDivisionError" then "ZeroDivisionError"
+                        when "ArgumentError" then "ValueError"
+                        when "StandardError" then "Exception"
+                        else "Exception"
+                        end
+      
+      if exception_name
+        if exception_var && exception_var.type == :lvasgn
+          var_name = exception_var.children[0].to_s
+          add_code("except #{python_exception} as #{var_name}:")
+        else
+          add_code("except #{python_exception}:")
+        end
+      elsif exception_var && exception_var.type == :lvasgn
+        var_name = exception_var.children[0].to_s
+        add_code("except Exception as #{var_name}:")
+      else
+        add_code("except Exception:")
+      end
+      
+      @indent_level += 1
+      process_node(rescue_body) if rescue_body
+      @indent_level -= 1
+    end
+    
+    # Handle ensure (finally in Python)
+    if ensure_clause && ensure_clause.children[0]
+      add_code("finally:")
+      @indent_level += 1
+      process_node(ensure_clause.children[0])
+      @indent_level -= 1
+    end
+  end
+
+  def process_ensure(node)
+    # Ensure is handled within process_rescue
+    process_node(node.children[0]) if node.children[0]
   end
 
   # Helper methods

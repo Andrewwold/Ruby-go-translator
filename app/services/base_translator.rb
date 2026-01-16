@@ -127,6 +127,12 @@ class BaseTranslator
       process_op_asgn(node)
     when :sym
       process_symbol(node)
+    when :kwbegin
+      process_kwbegin(node)
+    when :rescue
+      process_rescue(node)
+    when :ensure
+      process_ensure(node)
     else
       add_code(unhandled_node_comment(node.type))
     end
@@ -298,6 +304,18 @@ class BaseTranslator
     # Override in subclasses for language-specific handling
     symbol_name = node.children[0].to_s
     "\"#{symbol_name}\""
+  end
+
+  def process_kwbegin(node)
+    raise NotImplementedError, "Subclass must implement process_kwbegin"
+  end
+
+  def process_rescue(node)
+    raise NotImplementedError, "Subclass must implement process_rescue"
+  end
+
+  def process_ensure(node)
+    raise NotImplementedError, "Subclass must implement process_ensure"
   end
 
   def process_op_asgn_to_string(node)
