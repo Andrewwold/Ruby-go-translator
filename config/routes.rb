@@ -22,4 +22,10 @@ Rails.application.routes.draw do
   get "instructions/python", to: "instructions#python"
   get "instructions/swift", to: "instructions#swift"
   get "instructions/crystal", to: "instructions#crystal"
+
+  # Translation logs
+  get "translation_logs", to: "translation_logs#index"
+  get "translation_logs/export", to: "translation_logs#export"
+  delete "translation_logs/clear", to: "translation_logs#clear"
+  get "translation_logs/node/:node_type", to: "translation_logs#show_node", as: :show_node_translation_log
 end

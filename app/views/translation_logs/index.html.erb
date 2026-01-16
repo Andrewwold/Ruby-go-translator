@@ -1,0 +1,85 @@
+<div class="translation-logs-container">
+  <header class="logs-header">
+    <h1>Translation Gaps & Logs</h1>
+    <p class="subtitle">Track untranslatable code and missing features</p>
+    <div class="logs-actions">
+      <%= link_to "Export JSON", translation_logs_export_path(format: :json), class: "btn-export" %>
+      <%= link_to "Export CSV", translation_logs_export_path(format: :csv), class: "btn-export" %>
+      <%= link_to "Export Markdown", translation_logs_export_path(format: :markdown), class: "btn-export" %>
+      <%= form_with url: translation_logs_clear_path, method: :delete, local: true, class: "btn-clear-form", data: { turbo_confirm: "Are you sure you want to clear all logs?" } do |f| %>
+        <%= f.submit "Clear Logs", class: "btn-clear" %>
+      <% end %>
+    </div>
+  </header>
+
+  <div class="logs-content">
+    <!-- Statistics -->
+    <section class="stats-section">
+      <h2>Statistics</h2>
+      <div class="stats-grid">
+        <% @stats.each do |language, data| %>
+          <div class="stat-card">
+            <h3><%= language.upcase %></h3>
+            <div class="stat-value"><%= data['total_count'] || 0 %></div>
+            <div class="stat-label">Untranslatable Examples</div>
+            <div class="stat-detail">
+              <%= data['unique_nodes']&.length || 0 %> unique node types
+            </div>
+          </div>
+        <% end %>
+      </div>
+    </section>
+
+    <!-- Top Unhandled Nodes -->
+    <section class="nodes-section">
+      <h2>Top Unhandled Node Types</h2>
+      <div class="nodes-list">
+        <% @unhandled_nodes.first(20).each do |node_type, count| %>
+          <div class="node-item">
+            <div class="node-info">
+              <span class="node-type"><%= node_type %></span>
+              <span class="node-count"><%= count %> occurrences</span>
+            </div>
+            <%= link_to "View Samples", show_node_translation_log_path(node_type), 
+                class: "btn-view-samples" %>
+          </div>
+        <% end %>
+      </div>
+    </section>
+
+    <!-- Recent Logs -->
+    <section class="logs-section">
+      <h2>Recent Logs</h2>
+      <% if @logs.empty? %>
+        <p class="no-logs">No logs yet. Logs will appear here when untranslatable code is encountered.</p>
+      <% else %>
+        <div class="logs-list">
+          <% @logs.each do |log| %>
+            <div class="log-entry">
+              <div class="log-header">
+                <span class="log-timestamp"><%= Time.parse(log['timestamp']).strftime('%Y-%m-%d %H:%M:%S') %></span>
+                <span class="log-language"><%= log['target_language'].upcase %></span>
+              </div>
+              <% if log['unhandled_nodes'] && log['unhandled_nodes'].any? %>
+                <div class="log-nodes">
+                  <strong>Unhandled nodes:</strong>
+                  <% log['unhandled_nodes'].each do |node| %>
+                    <span class="node-badge"><%= node %></span>
+                  <% end %>
+                </div>
+              <% end %>
+              <% if log['error_message'] %>
+                <div class="log-error">
+                  <strong>Error:</strong> <%= log['error_message'] %>
+                </div>
+              <% end %>
+              <div class="log-code">
+                <pre><code class="language-ruby"><%= log['ruby_code'] %></code></pre>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+    </section>
+  </div>
+</div>

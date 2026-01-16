@@ -37,8 +37,18 @@ class TranslationService
     ast = parse_ruby_ast(ruby_code)
 
     # Convert AST to target language using the translator
-    translator = translator_class.new
+    translator = translator_class.new(ruby_code)
     translated_code = translator.translate(ast)
+    
+    # Log unhandled nodes if any
+    unhandled_nodes = translator.get_unhandled_nodes
+    if unhandled_nodes.any?
+      TranslationLogger.log_untranslatable(
+        ruby_code,
+        target_language,
+        unhandled_nodes
+      )
+    end
 
     # Validate and lint the translated code if requested
     if validate
@@ -67,8 +77,10 @@ class TranslationService
       }
     end
   rescue Parser::SyntaxError => e
+    TranslationLogger.log_error(ruby_code, target_language, e.message, e.class.name)
     raise "Ruby syntax error: #{e.message}"
   rescue => e
+    TranslationLogger.log_error(ruby_code, target_language, e.message, e.class.name)
     raise "Translation error: #{e.message}"
   end
 

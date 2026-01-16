@@ -15,12 +15,14 @@ class BaseTranslator
   include StringInterpolation
   include BlockTransformation
 
-  def initialize
+  def initialize(ruby_code = nil)
     @code = []
     @indent_level = 0
     @imports = Set.new
     @functions = []
     @in_function = false
+    @ruby_code = ruby_code
+    @unhandled_nodes = Set.new
     initialize_language_specific
   end
 
@@ -28,6 +30,7 @@ class BaseTranslator
     return default_empty_code if ast.nil?
 
     reset_state
+    @unhandled_nodes.clear
     process_node(ast)
     generate_final_code
   end
@@ -134,6 +137,7 @@ class BaseTranslator
     when :ensure
       process_ensure(node)
     else
+      @unhandled_nodes.add(node.type)
       add_code(unhandled_node_comment(node.type))
     end
   end
@@ -209,7 +213,12 @@ class BaseTranslator
       process_node(node)
       result = @code.join("; ")
       @code = old_code
-      result.length > 0 ? result : unhandled_node_comment(node.type)
+      if result.length > 0
+        result
+      else
+        @unhandled_nodes.add(node.type)
+        unhandled_node_comment(node.type)
+      end
     end
   end
 
@@ -232,6 +241,14 @@ class BaseTranslator
 
   def unhandled_node_comment(node_type)
     "# TODO: Unhandled node type: #{node_type}"
+  end
+
+  def get_unhandled_nodes
+    @unhandled_nodes.to_a
+  end
+
+  def get_ruby_code
+    @ruby_code
   end
 
   def empty_block_comment

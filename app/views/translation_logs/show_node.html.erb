@@ -1,0 +1,27 @@
+<div class="translation-logs-container">
+  <header class="logs-header">
+    <h1>Code Samples for: <code><%= @node_type %></code></h1>
+    <%= link_to "← Back to Logs", translation_logs_path, class: "btn-back" %>
+  </header>
+
+  <div class="samples-content">
+    <% if @samples.empty? %>
+      <p class="no-samples">No code samples found for this node type.</p>
+    <% else %>
+      <div class="samples-list">
+        <% @samples.each_with_index do |sample, idx| %>
+          <div class="sample-entry">
+            <div class="sample-header">
+              <span class="sample-number">Sample <%= idx + 1 %></span>
+              <span class="sample-language"><%= sample[:target_language].upcase %></span>
+              <span class="sample-timestamp"><%= Time.parse(sample[:timestamp]).strftime('%Y-%m-%d %H:%M:%S') %></span>
+            </div>
+            <div class="sample-code">
+              <pre><code class="language-ruby"><%= sample[:ruby_code] %></code></pre>
+            </div>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
