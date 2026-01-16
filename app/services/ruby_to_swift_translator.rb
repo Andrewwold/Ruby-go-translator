@@ -75,6 +75,8 @@ class RubyToSwiftTranslator
       process_op_asgn(node)
     when :case
       process_case(node)
+    when :sym
+      process_symbol(node)
     else
       # Fallback for unhandled node types
       add_code("// TODO: Unhandled node type: #{node.type}")
@@ -536,19 +538,45 @@ class RubyToSwiftTranslator
           return
         end
         
-        array = process_node_to_string(receiver)
-        var_name = if args && args.children && args.children[0] && args.children[0].children
-                    args.children[0].children[0].to_s
-                  else
-                    "item"
-                  end
-        swift_var = snake_to_camel(var_name)
-        add_code("for #{swift_var} in #{array} {")
-        @indent_level += 1
-        process_node(body) if body
-        @indent_level -= 1
-        add_code("}")
-        return
+        # Check if it's a hash.each (two block arguments) or array.each (one argument)
+        block_args_count = args&.children&.length || 0
+        receiver_str = process_node_to_string(receiver)
+        
+        if block_args_count == 2
+          # Hash iteration: hash.each { |k, v| }
+          key_name = if args.children[0] && args.children[0].children
+                      args.children[0].children[0].to_s
+                    else
+                      "key"
+                    end
+          value_name = if args.children[1] && args.children[1].children
+                        args.children[1].children[0].to_s
+                      else
+                        "value"
+                      end
+          swift_key = snake_to_camel(key_name)
+          swift_value = snake_to_camel(value_name)
+          add_code("for (#{swift_key}, #{swift_value}) in #{receiver_str} {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        else
+          # Array iteration: array.each { |x| }
+          var_name = if args && args.children && args.children[0] && args.children[0].children
+                      args.children[0].children[0].to_s
+                    else
+                      "item"
+                    end
+          swift_var = snake_to_camel(var_name)
+          add_code("for #{swift_var} in #{receiver_str} {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        end
       when :map, :collect
         return process_block_transform(node, send_node, args, body, "map")
       when :select, :find_all
@@ -599,9 +627,11 @@ class RubyToSwiftTranslator
     
     swift_var = snake_to_camel(var_name)
     
-    # Handle array literals specially
+    # Handle array and hash literals specially
     if value && value.type == :array
       value_str = process_array(value)
+    elsif value && value.type == :hash
+      value_str = process_hash(value)
     else
       value_str = process_node_to_string(value)
     end
@@ -664,13 +694,23 @@ class RubyToSwiftTranslator
 
   def process_hash(node)
     # Ruby hash -> Swift dictionary
+    # Hash structure: [:hash, [:pair, key1, value1], [:pair, key2, value2], ...]
     pairs = []
-    node.children.each_slice(2) do |key, value|
-      key_str = process_node_to_string(key)
-      value_str = process_node_to_string(value)
-      pairs << "#{key_str}: #{value_str}"
+    node.children.each do |child|
+      if child && child.type == :pair
+        key, value = child.children
+        key_str = process_node_to_string(key)
+        value_str = process_node_to_string(value)
+        pairs << "#{key_str}: #{value_str}"
+      end
     end
     "[#{pairs.join(", ")}]"
+  end
+
+  def process_symbol(node)
+    # Ruby symbol :name -> Swift string "name"
+    symbol_name = node.children[0].to_s
+    "\"#{symbol_name}\""
   end
 
   # Helper methods
@@ -733,6 +773,8 @@ class RubyToSwiftTranslator
       process_variable(node)
     when :const
       process_constant(node)
+    when :sym
+      process_symbol(node)
     when :send
       result = process_send(node)
       result.is_a?(String) ? result : "/* send */"

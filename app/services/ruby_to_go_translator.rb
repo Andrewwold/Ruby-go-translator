@@ -565,20 +565,45 @@ class RubyToGoTranslator < BaseTranslator
           return
         end
         
-        # Regular array.each
-        array = process_node_to_string(receiver)
-        var_name = if args&.children&.[](0)&.children
-                    args.children[0].children[0].to_s
-                  else
-                    "item"
-                  end
-        go_var = snake_to_camel(var_name)
-        add_code("for _, #{go_var} := range #{array} {")
-        @indent_level += 1
-        process_node(body) if body
-        @indent_level -= 1
-        add_code("}")
-        return
+        # Check if it's a hash.each (two block arguments) or array.each (one argument)
+        block_args_count = args&.children&.length || 0
+        receiver_str = process_node_to_string(receiver)
+        
+        if block_args_count == 2
+          # Hash iteration: hash.each { |k, v| }
+          key_name = if args.children[0] && args.children[0].children
+                      args.children[0].children[0].to_s
+                    else
+                      "key"
+                    end
+          value_name = if args.children[1] && args.children[1].children
+                        args.children[1].children[0].to_s
+                      else
+                        "value"
+                      end
+          go_key = snake_to_camel(key_name)
+          go_value = snake_to_camel(value_name)
+          add_code("for #{go_key}, #{go_value} := range #{receiver_str} {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        else
+          # Array iteration: array.each { |x| }
+          var_name = if args&.children&.[](0)&.children
+                      args.children[0].children[0].to_s
+                    else
+                      "item"
+                    end
+          go_var = snake_to_camel(var_name)
+          add_code("for _, #{go_var} := range #{receiver_str} {")
+          @indent_level += 1
+          process_node(body) if body
+          @indent_level -= 1
+          add_code("}")
+          return
+        end
       when :map, :collect
         return process_block_transform(node, send_node, args, body, "map")
       when :select, :find_all
@@ -623,7 +648,15 @@ class RubyToGoTranslator < BaseTranslator
     value = node.children[1]
     
     go_var = snake_to_camel(var_name)
-    value_str = process_node_to_string(value)
+    
+    # Handle array and hash literals specially - they return strings
+    if value && value.type == :array
+      value_str = process_array(value)
+    elsif value && value.type == :hash
+      value_str = process_hash(value)
+    else
+      value_str = process_node_to_string(value)
+    end
     
     # Determine if it's a declaration or assignment
     if node.type == :lvasgn && !@in_function
@@ -686,13 +719,23 @@ class RubyToGoTranslator < BaseTranslator
 
   def process_hash(node)
     # Ruby hash -> Go map
+    # Hash structure: [:hash, [:pair, key1, value1], [:pair, key2, value2], ...]
     pairs = []
-    node.children.each_slice(2) do |key, value|
-      key_str = process_node_to_string(key)
-      value_str = process_node_to_string(value)
-      pairs << "#{key_str}: #{value_str}"
+    node.children.each do |child|
+      if child && child.type == :pair
+        key, value = child.children
+        key_str = process_node_to_string(key)
+        value_str = process_node_to_string(value)
+        pairs << "#{key_str}: #{value_str}"
+      end
     end
     "map[interface{}]interface{}{#{pairs.join(", ")}}"
+  end
+
+  def process_symbol(node)
+    # Ruby symbol :name -> Go string "name"
+    symbol_name = node.children[0].to_s
+    "\"#{symbol_name}\""
   end
 
   # Helper methods

@@ -125,6 +125,8 @@ class BaseTranslator
       process_range(node)
     when :op_asgn
       process_op_asgn(node)
+    when :sym
+      process_symbol(node)
     else
       add_code(unhandled_node_comment(node.type))
     end
@@ -171,6 +173,8 @@ class BaseTranslator
       process_variable(node)
     when :const
       process_constant(node)
+    when :sym
+      process_symbol(node)
     when :send
       result = process_send(node)
       result.is_a?(String) ? result : unhandled_node_comment(:send)
@@ -287,6 +291,13 @@ class BaseTranslator
 
   def process_op_asgn(node)
     raise NotImplementedError, "Subclass must implement process_op_asgn"
+  end
+
+  def process_symbol(node)
+    # Ruby symbol :name -> string representation
+    # Override in subclasses for language-specific handling
+    symbol_name = node.children[0].to_s
+    "\"#{symbol_name}\""
   end
 
   def process_op_asgn_to_string(node)
