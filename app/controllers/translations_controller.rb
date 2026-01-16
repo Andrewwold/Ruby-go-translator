@@ -15,15 +15,20 @@ class TranslationsController < ApplicationController
 
     begin
       normalized_language = normalize_language(target_language)
-      translated_code = TranslationService.new.translate(ruby_code, normalized_language)
+      result = TranslationService.new.translate(ruby_code, normalized_language, validate: true)
       
-      render json: { 
-        translated_code: translated_code,
+      render json: {
+        translated_code: result[:code],
+        original_code: result[:original_code],
         target_language: normalized_language,
-        success: true
+        success: true,
+        valid: result[:valid],
+        errors: result[:errors],
+        warnings: result[:warnings],
+        lint_output: result[:lint_output]
       }
     rescue => e
-      render json: { 
+      render json: {
         error: "Translation error: #{e.message}",
         success: false
       }, status: :unprocessable_entity

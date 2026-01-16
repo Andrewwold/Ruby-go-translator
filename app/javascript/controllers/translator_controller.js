@@ -98,7 +98,16 @@ export default class extends Controller {
         outputCode.className = `language-${language}`
         // Highlight the code
         this.highlightCode(outputCode)
-        this.showStatus(statusMessage, 'Translation successful!', 'success')
+        
+        // Display validation results
+        this.displayValidationResults(activeTab, data)
+        
+        // Update status message
+        if (data.valid) {
+          this.showStatus(statusMessage, 'Translation successful!', 'success')
+        } else {
+          this.showStatus(statusMessage, 'Translation completed with errors', 'warning')
+        }
       } else {
         this.showStatus(statusMessage, data.error || 'Translation failed', 'error')
         const errorPrefix = (language === 'python' || language === 'crystal') ? '# Error: ' : '// Error: '
@@ -213,5 +222,65 @@ export default class extends Controller {
         statusElement.className = 'status-message'
       }, 5000)
     }
+  }
+
+  displayValidationResults(tab, data) {
+    // Remove existing validation panels
+    const existingPanel = tab.querySelector('.validation-panel')
+    if (existingPanel) {
+      existingPanel.remove()
+    }
+
+    // Only show validation panel if there are errors or warnings
+    if ((data.errors && data.errors.length > 0) || (data.warnings && data.warnings.length > 0)) {
+      const validationPanel = document.createElement('div')
+      validationPanel.className = 'validation-panel'
+      
+      let html = '<div class="validation-header"><h3>Validation Results</h3></div>'
+      
+      // Errors section
+      if (data.errors && data.errors.length > 0) {
+        html += '<div class="validation-section errors">'
+        html += '<h4 class="validation-title error-title">❌ Errors</h4>'
+        html += '<ul class="validation-list error-list">'
+        data.errors.forEach(error => {
+          html += `<li>${this.escapeHtml(error)}</li>`
+        })
+        html += '</ul></div>'
+      }
+      
+      // Warnings section
+      if (data.warnings && data.warnings.length > 0) {
+        html += '<div class="validation-section warnings">'
+        html += '<h4 class="validation-title warning-title">⚠️ Warnings</h4>'
+        html += '<ul class="validation-list warning-list">'
+        data.warnings.forEach(warning => {
+          html += `<li>${this.escapeHtml(warning)}</li>`
+        })
+        html += '</ul></div>'
+      }
+      
+      // Lint output section (if available)
+      if (data.lint_output && data.lint_output.trim()) {
+        html += '<div class="validation-section lint-output">'
+        html += '<h4 class="validation-title">🔍 Linter Output</h4>'
+        html += `<pre class="lint-output-content">${this.escapeHtml(data.lint_output)}</pre>`
+        html += '</div>'
+      }
+      
+      validationPanel.innerHTML = html
+      
+      // Insert after the output panel
+      const outputPanel = tab.querySelector('.output-panel')
+      if (outputPanel) {
+        outputPanel.parentNode.insertBefore(validationPanel, outputPanel.nextSibling)
+      }
+    }
+  }
+
+  escapeHtml(text) {
+    const div = document.createElement('div')
+    div.textContent = text
+    return div.innerHTML
   }
 }

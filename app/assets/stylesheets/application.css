@@ -312,6 +312,90 @@
   background: #cce5ff;
 }
 
+.status-message.warning {
+  color: #ff8800;
+  background: #fff3cd;
+}
+
+/* Validation Panel */
+.validation-panel {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+}
+
+.validation-header {
+  margin-bottom: 1rem;
+}
+
+.validation-header h3 {
+  margin: 0;
+  font-size: 1.2rem;
+  color: #333;
+  font-weight: 600;
+}
+
+.validation-section {
+  margin-bottom: 1.5rem;
+}
+
+.validation-section:last-child {
+  margin-bottom: 0;
+}
+
+.validation-title {
+  margin: 0 0 0.75rem 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.error-title {
+  color: #dc3545;
+}
+
+.warning-title {
+  color: #ff8800;
+}
+
+.validation-list {
+  margin: 0;
+  padding-left: 1.5rem;
+  list-style-type: disc;
+}
+
+.error-list {
+  color: #dc3545;
+}
+
+.warning-list {
+  color: #ff8800;
+}
+
+.validation-list li {
+  margin: 0.5rem 0;
+  line-height: 1.5;
+}
+
+.lint-output {
+  margin-top: 1rem;
+}
+
+.lint-output-content {
+  background: #2d2d2d;
+  color: #f8f8f2;
+  padding: 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  margin: 0;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
 /* Instruction Links */
 .instruction-links {
   margin-top: 1rem;

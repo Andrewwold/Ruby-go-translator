@@ -26,19 +26,46 @@ class TranslationService
     new.translate(ruby_code, 'crystal')
   end
 
-  def translate(ruby_code, target_language)
+  def translate(ruby_code, target_language, validate: true)
     translator_class = TRANSLATOR_MAP[target_language.to_s.downcase]
-    
+
     unless translator_class
       raise ArgumentError, "Unsupported target language: #{target_language}"
     end
 
     # Parse Ruby code into AST
     ast = parse_ruby_ast(ruby_code)
-    
+
     # Convert AST to target language using the translator
     translator = translator_class.new
-    translator.translate(ast)
+    translated_code = translator.translate(ast)
+
+    # Validate and lint the translated code if requested
+    if validate
+      validation_result = CodeValidator.validate(translated_code, target_language)
+      warnings = CodeValidator.generate_warnings(translated_code, target_language)
+      
+      # Merge validation warnings with generated warnings
+      all_warnings = (validation_result.warnings + warnings).uniq
+      
+      return {
+        code: validation_result.formatted_code || translated_code,
+        original_code: translated_code,
+        valid: validation_result.valid,
+        errors: validation_result.errors,
+        warnings: all_warnings,
+        lint_output: validation_result.lint_output
+      }
+    else
+      return {
+        code: translated_code,
+        original_code: translated_code,
+        valid: true,
+        errors: [],
+        warnings: [],
+        lint_output: nil
+      }
+    end
   rescue Parser::SyntaxError => e
     raise "Ruby syntax error: #{e.message}"
   rescue => e
