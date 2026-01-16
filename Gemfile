@@ -71,6 +71,7 @@ group :test do
   gem "capybara"
   gem "selenium-webdriver"
 
-     # Add to Gemfile
-  gem 'simplecov', require: false, group: :test
+  # Testing framework
+  gem 'rspec-rails', '~> 6.1'
+  gem 'simplecov', require: false
 end
