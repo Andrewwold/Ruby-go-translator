@@ -73,5 +73,6 @@ group :test do
 
   # Testing framework
   gem 'rspec-rails', '~> 6.1'
+  gem 'rails-controller-testing' # For assigns, render_template, etc. in controller specs
   gem 'simplecov', require: false
 end
