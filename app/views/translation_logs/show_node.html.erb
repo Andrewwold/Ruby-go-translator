@@ -1,7 +1,10 @@
 <div class="translation-logs-container">
   <header class="logs-header">
+    <div class="logs-nav">
+      <%= link_to "← Back to Translator", root_path, class: "btn-nav" %>
+      <%= link_to "← Back to Logs", translation_logs_path, class: "btn-back" %>
+    </div>
     <h1>Code Samples for: <code><%= @node_type %></code></h1>
-    <%= link_to "← Back to Logs", translation_logs_path, class: "btn-back" %>
   </header>
 
   <div class="samples-content">

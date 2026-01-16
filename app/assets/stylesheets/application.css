@@ -413,6 +413,34 @@
   color: #333;
 }
 
+.logs-nav {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.btn-nav {
+  padding: 0.5rem 1rem;
+  background: #28a745;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  transition: background 0.2s;
+}
+
+.btn-nav:hover {
+  background: #218838;
+  color: white;
+  text-decoration: none;
+}
+
 .logs-actions {
   display: flex;
   gap: 1rem;

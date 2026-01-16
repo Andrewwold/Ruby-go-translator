@@ -35,6 +35,15 @@ class BaseTranslator
     generate_final_code
   end
 
+  # Public methods for accessing translation state
+  def get_unhandled_nodes
+    @unhandled_nodes.to_a
+  end
+
+  def get_ruby_code
+    @ruby_code
+  end
+
   protected
 
   # Override in subclasses
@@ -241,14 +250,6 @@ class BaseTranslator
 
   def unhandled_node_comment(node_type)
     "# TODO: Unhandled node type: #{node_type}"
-  end
-
-  def get_unhandled_nodes
-    @unhandled_nodes.to_a
-  end
-
-  def get_ruby_code
-    @ruby_code
   end
 
   def empty_block_comment

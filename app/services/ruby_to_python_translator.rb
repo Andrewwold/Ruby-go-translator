@@ -4,13 +4,23 @@
 require 'set'
 
 class RubyToPythonTranslator
-  def initialize
+  def initialize(ruby_code = nil)
     @python_code = []
     @indent_level = 0
     @imports = Set.new
     @functions = []
     @in_function = false
     @current_function_body = []
+    @ruby_code = ruby_code
+    @unhandled_nodes = []
+  end
+
+  def get_unhandled_nodes
+    @unhandled_nodes.to_a
+  end
+
+  def get_ruby_code
+    @ruby_code
   end
 
   def translate(ast)
@@ -643,6 +653,18 @@ class RubyToPythonTranslator
   def process_assignment(node)
     var_name = node.children[0].to_s
     value = node.children[1]
+    
+    # Handle ternary operator (if node used as value) - Python ternary syntax
+    if value && value.type == :if
+      condition, true_branch, false_branch = value.children
+      cond_str = process_node_to_string(condition)
+      true_str = process_node_to_string(true_branch)
+      false_str = process_node_to_string(false_branch)
+      
+      # Python ternary: value_if_true if condition else value_if_false
+      add_code("#{var_name} = #{true_str} if #{cond_str} else #{false_str}")
+      return
+    end
     
     # Handle array and hash literals specially
     if value && value.type == :array

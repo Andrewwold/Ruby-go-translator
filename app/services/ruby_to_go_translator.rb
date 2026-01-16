@@ -649,6 +649,46 @@ class RubyToGoTranslator < BaseTranslator
     
     go_var = snake_to_camel(var_name)
     
+    # Handle ternary operator (if node used as value) - Go doesn't support ternary
+    if value && value.type == :if
+      condition, true_branch, false_branch = value.children
+      cond_str = process_node_to_string(condition)
+      true_str = process_node_to_string(true_branch)
+      false_str = process_node_to_string(false_branch)
+      
+      # Determine if it's a declaration or assignment
+      if node.type == :lvasgn && !@in_function
+        # For declaration, we need to declare the variable first, then assign in if-else
+        # We'll use a temporary approach: declare with zero value, then assign
+        add_code("var #{go_var} string")
+        add_code("if #{cond_str} {")
+        @indent_level += 1
+        add_code("#{go_var} = #{true_str}")
+        @indent_level -= 1
+        if false_branch
+          add_code("} else {")
+          @indent_level += 1
+          add_code("#{go_var} = #{false_str}")
+          @indent_level -= 1
+        end
+        add_code("}")
+      else
+        # For assignment, just use if-else
+        add_code("if #{cond_str} {")
+        @indent_level += 1
+        add_code("#{go_var} = #{true_str}")
+        @indent_level -= 1
+        if false_branch
+          add_code("} else {")
+          @indent_level += 1
+          add_code("#{go_var} = #{false_str}")
+          @indent_level -= 1
+        end
+        add_code("}")
+      end
+      return
+    end
+    
     # Handle array and hash literals specially - they return strings
     if value && value.type == :array
       value_str = process_array(value)

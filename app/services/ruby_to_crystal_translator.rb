@@ -5,13 +5,23 @@
 require 'set'
 
 class RubyToCrystalTranslator
-  def initialize
+  def initialize(ruby_code = nil)
     @crystal_code = []
     @indent_level = 0
     @requires = Set.new
     @functions = []
     @in_function = false
     @current_function_body = []
+    @ruby_code = ruby_code
+    @unhandled_nodes = []
+  end
+
+  def get_unhandled_nodes
+    @unhandled_nodes.to_a
+  end
+
+  def get_ruby_code
+    @ruby_code
   end
 
   def translate(ast)
@@ -626,6 +636,18 @@ class RubyToCrystalTranslator
   def process_assignment(node)
     var_name = node.children[0].to_s
     value = node.children[1]
+    
+    # Handle ternary operator (if node used as value) - Crystal supports ternary!
+    if value && value.type == :if
+      condition, true_branch, false_branch = value.children
+      cond_str = process_node_to_string(condition)
+      true_str = process_node_to_string(true_branch)
+      false_str = process_node_to_string(false_branch)
+      
+      # Crystal ternary: condition ? value_if_true : value_if_false (same as Ruby!)
+      add_code("#{var_name} = #{cond_str} ? #{true_str} : #{false_str}")
+      return
+    end
     
     # Handle array and hash literals specially
     if value && value.type == :array
