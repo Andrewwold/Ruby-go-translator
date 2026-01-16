@@ -378,6 +378,107 @@
   line-height: 1.5;
 }
 
+/* Enhanced Error Display */
+.error-item {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: #fff5f5;
+  border-left: 4px solid #dc3545;
+  border-radius: 4px;
+}
+
+.error-message {
+  font-weight: 600;
+  color: #dc3545;
+  margin-bottom: 0.5rem;
+  font-size: 1rem;
+}
+
+.error-location {
+  font-size: 0.9rem;
+  color: #666;
+  margin: 0.5rem 0;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+}
+
+.error-suggestions {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e0e0e0;
+}
+
+.error-suggestions strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.suggestions-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.5rem 0;
+}
+
+.suggestions-list li {
+  padding: 0.5rem 0.5rem 0.5rem 1.5rem;
+  position: relative;
+  color: #555;
+  line-height: 1.5;
+}
+
+.suggestions-list li:before {
+  content: "→";
+  position: absolute;
+  left: 0;
+  color: #007bff;
+}
+
+.error-docs {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e0e0e0;
+}
+
+.error-docs strong {
+  display: block;
+  margin-bottom: 0.5rem;
+  color: #333;
+  font-size: 0.95rem;
+}
+
+.docs-list {
+  list-style: none;
+  padding-left: 0;
+  margin: 0.5rem 0;
+}
+
+.docs-list li {
+  margin: 0.5rem 0;
+}
+
+.docs-list a {
+  color: #007bff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.docs-list a:hover {
+  text-decoration: underline;
+}
+
+.docs-list a:after {
+  content: "↗";
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.error-panel {
+  margin-top: 1.5rem;
+}
+
 .lint-output {
   margin-top: 1rem;
 }

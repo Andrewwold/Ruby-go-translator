@@ -63,6 +63,7 @@ class TranslationService
         original_code: translated_code,
         valid: validation_result.valid,
         errors: validation_result.errors,
+        enhanced_errors: validation_result.enhanced_errors,
         warnings: all_warnings,
         lint_output: validation_result.lint_output
       }
@@ -78,10 +79,12 @@ class TranslationService
     end
   rescue Parser::SyntaxError => e
     TranslationLogger.log_error(ruby_code, target_language, e.message, e.class.name)
-    raise "Ruby syntax error: #{e.message}"
+    enhanced_error = ErrorEnhancer.enhance_error(e.message, 'ruby', 'syntax_error')
+    raise "Ruby syntax error: #{enhanced_error[:message]}"
   rescue => e
     TranslationLogger.log_error(ruby_code, target_language, e.message, e.class.name)
-    raise "Translation error: #{e.message}"
+    enhanced_error = ErrorEnhancer.enhance_error(e.message, target_language, 'translation_error')
+    raise "Translation error: #{enhanced_error[:message]}"
   end
 
   private

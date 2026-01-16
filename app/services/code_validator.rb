@@ -6,11 +6,12 @@ require 'tempfile'
 
 class CodeValidator
   class ValidationResult
-    attr_reader :valid, :errors, :warnings, :formatted_code, :lint_output
+    attr_reader :valid, :errors, :enhanced_errors, :warnings, :formatted_code, :lint_output
 
-    def initialize(valid:, errors: [], warnings: [], formatted_code: nil, lint_output: nil)
+    def initialize(valid:, errors: [], enhanced_errors: [], warnings: [], formatted_code: nil, lint_output: nil)
       @valid = valid
       @errors = errors
+      @enhanced_errors = enhanced_errors
       @warnings = warnings
       @formatted_code = formatted_code
       @lint_output = lint_output
@@ -20,6 +21,7 @@ class CodeValidator
       {
         valid: @valid,
         errors: @errors,
+        enhanced_errors: @enhanced_errors,
         warnings: @warnings,
         formatted_code: @formatted_code,
         lint_output: @lint_output
@@ -32,7 +34,7 @@ class CodeValidator
   end
 
   def validate(code, language)
-    case language.to_s.downcase
+    result = case language.to_s.downcase
     when 'go', 'golang'
       validate_go(code)
     when 'python', 'py'
@@ -44,6 +46,18 @@ class CodeValidator
     else
       ValidationResult.new(valid: true, warnings: ["No validator available for #{language}"])
     end
+
+    # Enhance errors with line numbers, suggestions, and documentation links
+    enhanced_errors = result.errors.map { |error| ErrorEnhancer.enhance_error(error, language) }
+    
+    ValidationResult.new(
+      valid: result.valid,
+      errors: result.errors,
+      enhanced_errors: enhanced_errors,
+      warnings: result.warnings,
+      formatted_code: result.formatted_code,
+      lint_output: result.lint_output
+    )
   end
 
   private

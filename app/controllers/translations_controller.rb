@@ -24,12 +24,17 @@ class TranslationsController < ApplicationController
         success: true,
         valid: result[:valid],
         errors: result[:errors],
+        enhanced_errors: result[:enhanced_errors] || [],
         warnings: result[:warnings],
         lint_output: result[:lint_output]
       }
     rescue => e
+      # Enhance the error message before returning
+      enhanced_error = ErrorEnhancer.enhance_error(e.message, target_language || 'go', 'translation_error')
+      
       render json: {
-        error: "Translation error: #{e.message}",
+        error: enhanced_error[:message],
+        enhanced_error: enhanced_error,
         success: false
       }, status: :unprocessable_entity
     end

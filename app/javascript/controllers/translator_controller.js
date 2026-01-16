@@ -114,6 +114,11 @@ export default class extends Controller {
         outputCode.textContent = errorPrefix + (data.error || 'Translation failed')
         outputCode.className = `language-${language}`
         this.highlightCode(outputCode)
+        
+        // Display enhanced error if available
+        if (data.enhanced_error) {
+          this.displayEnhancedError(tab, data.enhanced_error, language)
+        }
       }
     })
     .catch(error => {
@@ -238,8 +243,51 @@ export default class extends Controller {
       
       let html = '<div class="validation-header"><h3>Validation Results</h3></div>'
       
-      // Errors section
-      if (data.errors && data.errors.length > 0) {
+      // Enhanced Errors section
+      if (data.enhanced_errors && data.enhanced_errors.length > 0) {
+        html += '<div class="validation-section errors">'
+        html += '<h4 class="validation-title error-title">❌ Errors</h4>'
+        html += '<ul class="validation-list error-list">'
+        data.enhanced_errors.forEach(enhancedError => {
+          html += '<li class="error-item">'
+          html += `<div class="error-message">${this.escapeHtml(enhancedError.message || enhancedError.original)}</div>`
+          
+          // Show line number if available
+          if (enhancedError.line_number) {
+            html += `<div class="error-location">📍 Line ${enhancedError.line_number}`
+            if (enhancedError.column) {
+              html += `, Column ${enhancedError.column}`
+            }
+            html += '</div>'
+          }
+          
+          // Show suggestions if available
+          if (enhancedError.suggestions && enhancedError.suggestions.length > 0) {
+            html += '<div class="error-suggestions">'
+            html += '<strong>💡 Suggestions:</strong>'
+            html += '<ul class="suggestions-list">'
+            enhancedError.suggestions.forEach(suggestion => {
+              html += `<li>${this.escapeHtml(suggestion)}</li>`
+            })
+            html += '</ul></div>'
+          }
+          
+          // Show documentation links if available
+          if (enhancedError.documentation_links && enhancedError.documentation_links.length > 0) {
+            html += '<div class="error-docs">'
+            html += '<strong>📚 Documentation:</strong>'
+            html += '<ul class="docs-list">'
+            enhancedError.documentation_links.forEach(link => {
+              html += `<li><a href="${this.escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(link.title)}</a></li>`
+            })
+            html += '</ul></div>'
+          }
+          
+          html += '</li>'
+        })
+        html += '</ul></div>'
+      } else if (data.errors && data.errors.length > 0) {
+        // Fallback to simple errors if enhanced_errors not available
         html += '<div class="validation-section errors">'
         html += '<h4 class="validation-title error-title">❌ Errors</h4>'
         html += '<ul class="validation-list error-list">'
@@ -275,6 +323,62 @@ export default class extends Controller {
       if (outputPanel) {
         outputPanel.parentNode.insertBefore(validationPanel, outputPanel.nextSibling)
       }
+    }
+  }
+
+  displayEnhancedError(tab, enhancedError, language) {
+    // Remove existing error panels
+    const existingPanel = tab.querySelector('.error-panel')
+    if (existingPanel) {
+      existingPanel.remove()
+    }
+
+    const errorPanel = document.createElement('div')
+    errorPanel.className = 'error-panel validation-panel'
+    
+    let html = '<div class="validation-header"><h3>Error Details</h3></div>'
+    html += '<div class="validation-section errors">'
+    html += '<div class="error-item">'
+    html += `<div class="error-message">${this.escapeHtml(enhancedError.message || enhancedError.original)}</div>`
+    
+    // Show line number if available
+    if (enhancedError.line_number) {
+      html += `<div class="error-location">📍 Line ${enhancedError.line_number}`
+      if (enhancedError.column) {
+        html += `, Column ${enhancedError.column}`
+      }
+      html += '</div>'
+    }
+    
+    // Show suggestions if available
+    if (enhancedError.suggestions && enhancedError.suggestions.length > 0) {
+      html += '<div class="error-suggestions">'
+      html += '<strong>💡 Suggestions:</strong>'
+      html += '<ul class="suggestions-list">'
+      enhancedError.suggestions.forEach(suggestion => {
+        html += `<li>${this.escapeHtml(suggestion)}</li>`
+      })
+      html += '</ul></div>'
+    }
+    
+    // Show documentation links if available
+    if (enhancedError.documentation_links && enhancedError.documentation_links.length > 0) {
+      html += '<div class="error-docs">'
+      html += '<strong>📚 Documentation:</strong>'
+      html += '<ul class="docs-list">'
+      enhancedError.documentation_links.forEach(link => {
+        html += `<li><a href="${this.escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${this.escapeHtml(link.title)}</a></li>`
+      })
+      html += '</ul></div>'
+    }
+    
+    html += '</div></div>'
+    errorPanel.innerHTML = html
+    
+    // Insert after the output panel
+    const outputPanel = tab.querySelector('.output-panel')
+    if (outputPanel) {
+      outputPanel.parentNode.insertBefore(errorPanel, outputPanel.nextSibling)
     }
   }
 
