@@ -72,7 +72,7 @@ group :test do
   gem "selenium-webdriver"
 
   # Testing framework
-  gem 'rspec-rails', '~> 6.1'
+  gem 'rspec-rails', '~> 8.0'
   gem 'rails-controller-testing' # For assigns, render_template, etc. in controller specs
   gem 'simplecov', require: false
 end
